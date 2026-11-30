@@ -81,13 +81,29 @@ endif
 IMAGE_SITE = $(NI_SERVER)/$(NI_SUBDIR)
 IMAGE_MD5FILE = $(IMAGE_SNAPSHOT)-$(IMAGE_SUFFIX)$(NEUTRINO_FLAVOUR_TAG).txt
 
-# default layout of the box; config.local (or the command line) may set
-# IMAGE_LAYOUT = single or subdirboot instead
-ifeq ($(BOXMODEL),$(filter $(BOXMODEL),hd51 bre2ze4k h7 hd60 hd61 multibox multiboxse))
+# layout of the image: the hd5x boxes may choose (config.local or the command
+# line set IMAGE_LAYOUT = single or subdirboot), the hd6x and multibox boxes
+# always boot from a subdirectory, the others know only a single image
+ifeq ($(BOXMODEL),$(filter $(BOXMODEL),hd51 bre2ze4k h7))
+  IMAGE_LAYOUT ?= subdirboot
+else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),e4hdultra protek4k))
+  IMAGE_LAYOUT ?= single
+else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),hd60 hd61 multibox multiboxse))
+  ifeq ($(IMAGE_LAYOUT),single)
+    $(error IMAGE_LAYOUT = single is only possible on the hd5x boxes (hd51 bre2ze4k h7 e4hdultra protek4k), not on $(BOXMODEL))
+  endif
   IMAGE_LAYOUT ?= subdirboot
 else
   IMAGE_LAYOUT ?= single
 endif
+
+# name of the flash image files: the layout goes behind the image name
+ifeq ($(IMAGE_LAYOUT),subdirboot)
+  IMAGE_LAYOUT_TAG = multi
+else
+  IMAGE_LAYOUT_TAG = single
+endif
+IMAGE_FILE_NAME = $(IMAGE_NAME)-$(IMAGE_LAYOUT_TAG)
 
 IMAGE_BUILD_DIR = $(BUILD_DIR)/image-build
 
