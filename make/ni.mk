@@ -93,6 +93,11 @@ NI_IMAGE_PACKAGES += \
   endif
 endif
 
+# see BS_PACKAGE_DMXCSA in package/pkg-configuration.mk
+ifeq ($(NI_DMXCSA),y)
+NI_IMAGE_PACKAGES += dmxcsa
+endif
+
 NI_IMAGE_BUILD = $(filter-out $(filter-out $(NI_IMAGE_REQUIRED),$(BS_PACKAGES_SKIP)),$(NI_IMAGE_PACKAGES))
 
 image \
