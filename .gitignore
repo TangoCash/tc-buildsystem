@@ -10,6 +10,7 @@
 /host
 /internal
 /local
+/plugins
 /root
 /source
 /staging
@@ -18,6 +19,7 @@
 #
 /config.local
 /Makefile.local
+/CLAUDE.md
 #
 # exclude filemasks
 #
