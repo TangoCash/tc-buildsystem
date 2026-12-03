@@ -41,7 +41,7 @@ CROSSTOOL_NG_EXPORT += \
 	LD_LIBRARY_PATH= \
 	BS_KERNEL_VERSION=$(KERNEL_VERSION) \
 	BS_KERNEL_LOCATION=$(KERNEL_TARBALL) \
-	BS_KERNEL_HEADERS=$(KERNEL_HEADERS_DIR) \
+	BS_KERNEL_HEADERS=$(KERNEL_HEADERS_DIR)
 
 ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd1))
 
@@ -65,7 +65,7 @@ UCLIBC_NG_VERSION = 1.0.24
 CROSSTOOL_NG_EXPORT += \
 	BS_LIBC_UCLIBC_CONFIG_FILE=$(PKG_FILES_DIR)/uclibc-ng-$(UCLIBC_NG_VERSION).config
 
-# crosstool-ng for cst hd1 uses gcc-linaro 6.3
+# crosstool-ng for cst hd2 uses gcc-linaro 6.3
 GCC_LINARO_VERSION = 6.3-2017.02
 
 endif
@@ -77,8 +77,9 @@ endef
 CROSSTOOL_NG_POST_PATCH_HOOKS += CROSSTOOL_NG_INSTALL_PATCHES
 
 define CROSSTOOL_NG_CLEANUP_COOLSTREAM
-	test -e $(CROSS_DIR)/$(GNU_TARGET_NAME)/lib && \
-		mv $(CROSS_DIR)/$(GNU_TARGET_NAME)/lib $(CROSS_DIR)/$(GNU_TARGET_NAME)/lib.x
+	if test -e $(CROSS_DIR)/$(GNU_TARGET_NAME)/lib; then \
+		mv $(CROSS_DIR)/$(GNU_TARGET_NAME)/lib $(CROSS_DIR)/$(GNU_TARGET_NAME)/lib.x; \
+	fi
 endef
 CROSSTOOL_NG_CLEANUP_HOOKS += CROSSTOOL_NG_CLEANUP_COOLSTREAM
 
@@ -138,10 +139,15 @@ crosstool-ng.upgradeconfig: crosstool-ng.do_prepare
 
 # -----------------------------------------------------------------------------
 
-ifeq ($(wildcard $(CROSS_DIR)/build.log.bz2),)
+# marks the crosstool-ng version the toolchain in $(CROSS_DIR) was built with;
+# another version builds it anew (crosstool-ng removes CROSS_DIR first)
+CROSSTOOL_NG_STAMP = $(CROSS_DIR)/.crosstool-ng-$(CROSSTOOL_NG_VERSION)
+
+ifeq ($(wildcard $(CROSSTOOL_NG_STAMP)),)
 
 crosstool-ng: crosstool-ng.do_compile
 	$(foreach hook,$($(PKG)_CLEANUP_HOOKS),$(call $(hook))$(sep))
+	touch $(CROSSTOOL_NG_STAMP)
 
 else
 
