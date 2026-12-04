@@ -49,6 +49,9 @@ export VERBOSE
 else
   Q = @
   VERBOSE ?=
+  # don't print the commands at all; the package targets write the output
+  # of their commands into $(LOG_DIR)/<target>.log (see below)
+  MAKEFLAGS += --silent
 endif
 
 # kconfig uses CONFIG_SHELL
@@ -253,6 +256,17 @@ BS_VERSION_GIT_EPOCH := $(shell git log -1 --format=%at 2>/dev/null)
 export SOURCE_DATE_EPOCH ?= $(BS_VERSION_GIT_EPOCH)
 
 include $(sort $(wildcard package/*/*.mk))
+
+# Without V=1 the package targets (<pkg> and host-<pkg> of package/<pkg>/ and
+# package/<group>/<pkg>/) run their recipes through build-log-shell: only the
+# lines with the package names (like buildsystem-tangos), the patches and
+# the warnings reach the terminal, the output of the commands goes into
+# $(LOG_DIR)/<target>.log, and its end is shown when a command fails.
+ifneq ($(KBUILD_VERBOSE),1)
+BS_LOG_PACKAGES := $(filter-out pkg-%,$(basename $(notdir $(wildcard package/*/*.mk package/*/*/*.mk))))
+$(BS_LOG_PACKAGES) $(addprefix host-,$(BS_LOG_PACKAGES)): SHELL = $(BASE_DIR)/support/scripts/build-log-shell
+$(BS_LOG_PACKAGES) $(addprefix host-,$(BS_LOG_PACKAGES)): .SHELLFLAGS = $(LOG_DIR)/$(notdir $@).log -c
+endif
 
 # Rebuild a package if its makefile (version, options, hooks, ...) changed
 # after the package's stamp in $(DEPS_DIR) or $(HOST_DEPS_DIR) was written.

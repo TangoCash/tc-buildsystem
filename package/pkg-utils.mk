@@ -639,9 +639,12 @@ endef
 
 # -----------------------------------------------------------------------------
 
-# start-up build
+# start-up build; line with the package name and the start message like in
+# buildsystem-tangos (support/scripts/build-log-shell keeps them on the
+# terminal)
 define STARTUP
-	@$(call MESSAGE,"Start-up build $(pkgname)")
+	@echo; $(call draw_line,$(pkgname),6,center)
+	@echo -e "Start build of $(TERM_GREEN_BOLD)$(pkgname)$(if $($(PKG)_VERSION), $($(PKG)_VERSION))$(TERM_NORMAL)"
 	$(Q)$(call CLEANUP)
 endef
 
@@ -649,8 +652,8 @@ endef
 
 # end-up build
 define ENDUP
-	@$(call SUCCESS,"End-up build $(pkgname)")
-	@$(call draw_line);
+	@echo -e "Build of $(TERM_GREEN_BOLD)$(pkgname)$(if $($(PKG)_VERSION), $($(PKG)_VERSION))$(TERM_NORMAL) completed"
+	@echo; $(call draw_line,$(pkgname),2,center)
 endef
 
 # -----------------------------------------------------------------------------

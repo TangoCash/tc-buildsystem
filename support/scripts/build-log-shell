@@ -1,0 +1,73 @@
+#!/bin/bash
+#
+# build-log-shell - make's SHELL for the package targets without V=1
+#
+# Called by make as: build-log-shell <logfile> -c <command>
+#
+# Runs the recipe line with its output appended to <logfile>
+# ($(LOG_DIR)/<target>.log). Like in buildsystem-tangos, the terminal only
+# shows the lines with the package name and the start and end message of each
+# package (STARTUP and ENDUP in package/pkg-utils.mk), the patches applied and
+# the warnings; "Start build of" begins a new log. When a line fails, the end
+# of the log is shown.
+#
+# The terminal is kept on fd 9 (BS_LOG_FD), so the packages a package depends
+# on, built by a sub-make whose output already goes into a log, still show
+# their messages and errors there.
+
+log=$1
+shift
+[ "$1" = "-c" ] && shift
+cmd=$1
+
+# programs started by the recipe get the real shell
+export SHELL=$BASH
+
+# make runs the $(shell ...) calls in a recipe through the target's SHELL
+# too; their output is what make reads, from a pipe of its own: run them as
+# they are. A recipe line writes to make's stdout.
+if ! [ /proc/self/fd/1 -ef /proc/$PPID/fd/1 ]; then
+	exec $BASH -c "$cmd"
+fi
+
+if [ -z "$BS_LOG_FD" ]; then
+	exec 9>&1
+	export BS_LOG_FD=9
+fi
+
+mkdir -p "${log%/*}"
+
+# the lines for the terminal (see STARTUP and ENDUP in package/pkg-utils.mk,
+# WARNING and draw_line in support/misc/utils.mk)
+case "$cmd" in
+	"echo -e \"Start build of "*)
+		: > "$log"
+		exec $BASH -c "$cmd" >&9
+	;;
+	"echo -e \"Build of "*|"echo;"*"printf '%.0s-'"*|"printf '%.0s-'"*|"echo -e \"\\033[40;1;31m"*)
+		exec $BASH -c "$cmd" >&9
+	;;
+esac
+
+case "$cmd" in
+	# the patches applied (APPLY_PATCHES in package/pkg-utils.mk) are shown too,
+	# indented
+	*"Applying "*)
+		$BASH -c "$cmd" 2>&1 | tee -a "$log" | grep --line-buffered 'Applying ' | sed -u 's/^/    /' >&9
+		rc=${PIPESTATUS[0]}
+	;;
+	*)
+		$BASH -c "$cmd" >> "$log" 2>&1
+		rc=$?
+	;;
+esac
+
+if [ $rc -ne 0 ]; then
+	{
+		echo "---- failed (exit $rc), last lines of $log:"
+		tail -n 40 "$log"
+		echo "---- full output: $log, or build again with 'make V=1 ...'"
+	} >&9
+fi
+
+exit $rc
