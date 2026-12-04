@@ -12,6 +12,7 @@ QT5WEBENGINE_SITE = $(QT5_SITE)/qtwebengine/-/archive/v$(QT5WEBENGINE_VERSION)-l
 # src/3rdparty is a submodule the archive of the tag lacks: chromium,
 # unpacked and patched by qt5webengine-chromium (as in Buildroot)
 define QT5WEBENGINE_COPY_CHROMIUM
+	@$(call MESSAGE,"Copying chromium into $(pkgname)")
 	rm -rf $(PKG_BUILD_DIR)/src/3rdparty
 	cp -a $(BUILD_DIR)/$(QT5WEBENGINE_CHROMIUM_DIR) $(PKG_BUILD_DIR)/src/3rdparty
 endef
