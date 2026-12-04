@@ -11,9 +11,14 @@
 # the warnings; "Start build of" begins a new log. When a line fails, the end
 # of the log is shown.
 #
+# On a terminal, a status line shows what runs: a spinner, the step
+# (Configuring, Building, ...), the time since the package started and, when
+# the build reports it (ninja/meson "[n/N]", cmake "[ n%]"), a progress bar.
+#
 # The terminal is kept on fd 9 (BS_LOG_FD), so the packages a package depends
 # on, built by a sub-make whose output already goes into a log, still show
-# their messages and errors there.
+# their messages and errors there. Of nested runs only the innermost draws the
+# status line (its pid in $(LOG_DIR)/.status-owner).
 
 log=$1
 shift
@@ -35,25 +40,126 @@ if [ -z "$BS_LOG_FD" ]; then
 	export BS_LOG_FD=9
 fi
 
-mkdir -p "${log%/*}"
+log_dir=${log%/*}
+target=${log##*/}
+target=${target%.log}
+step_file=$log_dir/.$target.step
+start_file=$log_dir/.$target.start
+owner_file=$log_dir/.status-owner
+mkdir -p "$log_dir"
+
+# the status line only on a terminal
+tty=false
+[ -t 9 ] && tty=true
+
+clear_line()
+{
+	$tty && printf '\r\033[K' >&9
+}
 
 # the lines for the terminal (see STARTUP and ENDUP in package/pkg-utils.mk,
 # WARNING and draw_line in support/misc/utils.mk)
 case "$cmd" in
 	"echo -e \"Start build of "*)
 		: > "$log"
+		echo ${EPOCHSECONDS:-$(date +%s)} > "$start_file"
+		: > "$step_file"
+		clear_line
 		exec $BASH -c "$cmd" >&9
 	;;
-	"echo -e \"Build of "*|"echo;"*"printf '%.0s-'"*|"printf '%.0s-'"*|"echo -e \"\\033[40;1;31m"*)
+	"echo -e \"Build of "*)
+		rm -f "$step_file" "$start_file"
+		clear_line
 		exec $BASH -c "$cmd" >&9
+	;;
+	"echo;"*"printf '%.0s-'"*|"printf '%.0s-'"*|"echo -e \"\\033[40;1;31m"*)
+		clear_line
+		exec $BASH -c "$cmd" >&9
+	;;
+	# the steps (MESSAGE): into the log, and the status line shows them
+	"echo -e \"\\033[40;0;33m"*)
+		text=$($BASH -c "$cmd")
+		echo "$text" >> "$log"
+		echo "$text" | sed 's/\x1b\[[0-9;]*m//g' > "$step_file"
+		exit 0
 	;;
 esac
+
+# the status line, drawn every 0.2 s while this run is the innermost
+status_line()
+{
+	local spin='|/-\' i=0 now start step last done total pct bar n owner line
+	local parent=$$
+	read -r start 2>/dev/null < "$start_file"
+	while sleep 0.2; do
+		kill -0 $parent 2>/dev/null || exit 0
+		owner=
+		read -r owner 2>/dev/null < "$owner_file"
+		[ "$owner" = "$parent" ] || continue
+		i=$(( (i + 1) % 4 ))
+		now=${EPOCHSECONDS:-$(date +%s)}
+		read -r step 2>/dev/null < "$step_file"
+		line="  ${spin:$i:1} ${step:-$target}"
+		[ -n "$start" ] && line="$line  $(printf '%d:%02d' $(( (now - start) / 60 )) $(( (now - start) % 60 )))"
+		# the progress the build reports, while it builds
+		last=
+		case "$step" in
+			Building*)
+				last=$(tail -c 2048 "$log" 2>/dev/null | tr '\r' '\n' | grep -oE '\[ *[0-9]+/[0-9]+\]|\[ *[0-9]+%\]' | tail -n 1)
+			;;
+		esac
+		pct=
+		case "$last" in
+			*/*)
+				done=${last#[}; done=${done%%/*}; done=${done// /}
+				total=${last#*/}; total=${total%]}
+				[ "$total" -gt 0 ] 2>/dev/null && pct=$(( done * 100 / total ))
+			;;
+			*%*)
+				pct=${last//[^0-9]/}
+			;;
+		esac
+		if [ -n "$pct" ]; then
+			n=$(( pct / 5 ))
+			bar=$(printf '%*s' $n '' | tr ' ' '#')$(printf '%*s' $(( 20 - n )) '' | tr ' ' '-')
+			line="$line  [$bar] $(printf '%3d' $pct)%"
+		fi
+		printf '\r%s\033[K\r' "$line" >&9
+	done
+}
+
+status_pid=
+prev_owner=
+if $tty; then
+	read -r prev_owner 2>/dev/null < "$owner_file"
+	echo $$ > "$owner_file"
+	clear_line
+	status_line &
+	status_pid=$!
+fi
+
+stop_status_line()
+{
+	[ -n "$status_pid" ] || return
+	kill $status_pid 2>/dev/null
+	wait $status_pid 2>/dev/null
+	status_pid=
+	if [ -n "$prev_owner" ] && kill -0 "$prev_owner" 2>/dev/null; then
+		echo "$prev_owner" > "$owner_file"
+	else
+		rm -f "$owner_file"
+	fi
+	clear_line
+}
+trap stop_status_line EXIT
+trap 'stop_status_line; exit 130' INT TERM
 
 case "$cmd" in
 	# the patches applied (APPLY_PATCHES in package/pkg-utils.mk) are shown too,
 	# indented
 	*"Applying "*)
-		$BASH -c "$cmd" 2>&1 | tee -a "$log" | grep --line-buffered 'Applying ' | sed -u 's/^/    /' >&9
+		$BASH -c "$cmd" 2>&1 | tee -a "$log" | grep --line-buffered 'Applying ' \
+			| if $tty; then sed -u 's/^/\x1b[K    /'; else sed -u 's/^/    /'; fi >&9
 		rc=${PIPESTATUS[0]}
 	;;
 	*)
@@ -61,6 +167,8 @@ case "$cmd" in
 		rc=$?
 	;;
 esac
+
+stop_status_line
 
 if [ $rc -ne 0 ]; then
 	{
