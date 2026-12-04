@@ -30,11 +30,15 @@ staging-clean:
 target-clean:
 	-rm -rf $(TARGET_DIR)
 
+# the build logs of the packages (support/scripts/build-log-shell) and makelog
+log-clean:
+	-rm -rf $(LOG_DIR)
+
 ccache-clean:
 	@echo "Clearing $$CCACHE_DIR"
 	@$(CCACHE) -C
 
-rebuild-clean: host-bin-config-clean target-clean deps-clean build-clean checkout-branches
+rebuild-clean: host-bin-config-clean target-clean deps-clean build-clean log-clean checkout-branches
 
 all-clean: rebuild-clean staging-clean host-clean
 	@$(call WARNING,"Any other key then CTRL-C will now remove CROSS_BASE")
@@ -60,6 +64,7 @@ PHONY += host-clean
 PHONY += host-bin-config-clean
 PHONY += staging-clean
 PHONY += target-clean
+PHONY += log-clean
 PHONY += ccache-clean
 PHONY += rebuild-clean
 PHONY += all-clean
