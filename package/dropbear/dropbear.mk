@@ -11,6 +11,10 @@ DROPBEAR_SITE = http://matt.ucc.asn.au/dropbear/releases
 
 DROPBEAR_DEPENDENCIES = zlib
 
+ifeq ($(BS_PACKAGE_LIBXCRYPT),y)
+  DROPBEAR_DEPENDENCIES += libxcrypt
+endif
+
 DROPBEAR_CONF_OPTS = \
 	--disable-lastlog \
 	--disable-wtmp \

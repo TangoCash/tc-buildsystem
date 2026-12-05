@@ -11,6 +11,10 @@ VSFTPD_SITE = https://security.appspot.com/downloads
 
 VSFTPD_DEPENDENCIES = openssl
 
+ifeq ($(BS_PACKAGE_LIBXCRYPT),y)
+  VSFTPD_DEPENDENCIES += libxcrypt
+endif
+
 VSFTPD_LIBS += -lcrypt $$($(PKG_CONFIG) --libs libssl libcrypto)
 
 VSFTPD_MAKE_OPTS = \

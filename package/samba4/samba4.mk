@@ -27,6 +27,10 @@ SAMBA4_DEPENDENCIES = \
 	readline \
 	zlib
 
+ifeq ($(BS_PACKAGE_LIBXCRYPT),y)
+  SAMBA4_DEPENDENCIES += libxcrypt
+endif
+
 SAMBA4_ENV = \
 	PYTHON="$(HOST_PYTHON_BINARY)" \
 	PERL="$(HOST_PERL_BINARY)" \
