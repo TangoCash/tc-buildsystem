@@ -15,7 +15,11 @@ CROSSTOOL_NG_DEPENDENCIES = kernel-tarball kernel-headers
 CROSSTOOL_NG_CONFIG = $(PKG_FILES_DIR)/crosstool-ng-$(BOXTYPE).config
 CROSSTOOL_NG_BUILD_CONFIG = $(PKG_BUILD_DIR)/.config
 
+# MAKEFLAGS: the --silent of the buildsystem ('s' in MAKEFLAGS) defeats
+# the test of crosstool-ng's Makefile for -Rr, which then adds it, calls
+# itself again and stops ("Recursion detected, bailing out")
 CROSSTOOL_NG_UNSET = \
+	MAKEFLAGS \
 	CONFIG_SITE \
 	CPATH \
 	CPLUS_INCLUDE_PATH \
