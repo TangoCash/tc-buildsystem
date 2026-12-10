@@ -193,6 +193,8 @@ ifndef $(PKG)_CONFIGURE_CMDS
     $(PKG)_CONFIGURE_CMDS =
   else ifeq ($(PKG_MODE),WAF)
     $(PKG)_CONFIGURE_CMDS = $$(WAF_CONFIGURE_CMDS_DEFAULT)
+  else ifeq ($(PKG_MODE),QMAKE)
+    $(PKG)_CONFIGURE_CMDS = $$(QMAKE_CONFIGURE_CMDS_DEFAULT)
   else ifeq ($(PKG_MODE),GOLANG)
     $(PKG)_CONFIGURE_CMDS = $$(GOLANG_CONFIGURE_CMDS_DEFAULT)
   else ifeq ($(PKG_MODE),PERL)
@@ -380,6 +382,8 @@ ifndef $(PKG)_BUILD_CMDS
     $(PKG)_BUILD_CMDS = $$(LUKE_BUILD_CMDS_DEFAULT)
   else ifeq ($(PKG_MODE),WAF)
     $(PKG)_BUILD_CMDS = $$(WAF_BUILD_CMDS_DEFAULT)
+  else ifeq ($(PKG_MODE),QMAKE)
+    $(PKG)_BUILD_CMDS = $$(QMAKE_BUILD_CMDS_DEFAULT)
   else ifeq ($(PKG_MODE),GOLANG)
     ifeq ($(PKG_DESTINATION),HOST)
       $(PKG)_BUILD_CMDS = $$(HOST_GOLANG_BUILD_CMDS_DEFAULT)
@@ -453,6 +457,8 @@ ifndef $(PKG)_INSTALL_CMDS
     $(PKG)_INSTALL_CMDS = $$(LUKE_INSTALL_CMDS_DEFAULT)
   else ifeq ($(PKG_MODE),WAF)
     $(PKG)_INSTALL_CMDS = $$(WAF_INSTALL_CMDS_DEFAULT)
+  else ifeq ($(PKG_MODE),QMAKE)
+    $(PKG)_INSTALL_CMDS = $$(QMAKE_INSTALL_CMDS_DEFAULT)
   else ifeq ($(PKG_MODE),GOLANG)
     ifeq ($(PKG_DESTINATION),HOST)
       $(PKG)_INSTALL_CMDS = $$(HOST_GOLANG_INSTALL_CMDS_DEFAULT)
@@ -512,6 +518,11 @@ ifeq ($(PKG_MODE),PYTHON)
     $(PKG)_POST_PATCH_HOOKS += PYTHON_SETUPTOOLS_CHECK_SETUP_PY
   endif
 endif
+ifeq ($(PKG_MODE),QMAKE)
+  ifeq ($$($(PKG)_SYNC_QT_HEADERS),YES)
+    $(PKG)_PRE_CONFIGURE_HOOKS += QT_HEADERS_SYNC_HOOK
+  endif
+endif
 
 # auto-assign some dependencies
 ifndef $(PKG)_DEPENDENCIES
@@ -566,6 +577,11 @@ ifeq ($(PKG_MODE),WAF)
 endif
 ifeq ($(PKG_MODE),GOLANG)
   $(PKG)_DEPENDENCIES += host-go
+endif
+ifeq ($(PKG_MODE),QMAKE)
+  ifneq ($(pkg),$(QMAKE_QT_BASE))
+    $(PKG)_DEPENDENCIES += $(QMAKE_QT_BASE)
+  endif
 endif
 ifeq ($(PKG_MODE),PERL)
   ifeq ($(PKG_DESTINATION),HOST)
@@ -828,6 +844,7 @@ define PREPARE # (control-flag(s))
 	$(if $(VERBOSE),$(call PKG_DEBUG_VARIABLES,$(1)))
 	$(call STARTUP)
 	$(if $($(PKG)_DEPENDENCIES),$(call DEPENDENCIES))
+	$(if $(filter $(PKG_DESTINATION),TARGET),$(call TARGET_FILES_LIST,before))
 	$(if $(filter $(1),$(PKG_NO_DOWNLOAD)),,$(call DOWNLOAD,$($(PKG)_SITE),$($(PKG)_SOURCE)))
 	$(if $(filter $(1),$(PKG_NO_EXTRACT)),,$(call EXTRACT,$(BUILD_DIR)))
 	$(if $(filter $(1),$(PKG_NO_PATCHES)),,$(call APPLY_PATCHES,$($(PKG)_PATCH),$($(PKG)_PATCH_CUSTOM)))
@@ -889,6 +906,16 @@ endef
 
 # -----------------------------------------------------------------------------
 
+# record the files a target package installs into TARGET_DIR, in
+# $(TARGET_FILES_LIST_DIR)/<pkg>.list, as Buildroot does for graph-size: a
+# snapshot after its dependencies are built, another when it is done; the
+# .ipk add-ons (package/pkg-ipk.mk) are made from these lists
+define TARGET_FILES_LIST # (before|after)
+	$(Q)$(SUPPORT_DIR)/scripts/pkg-files.sh $(1) $(TARGET_DIR) $(TARGET_FILES_LIST_DIR) $(pkgname)
+endef
+
+# -----------------------------------------------------------------------------
+
 # follow-up build
 define FOLLOWUP # (control-flag(s))
 	@$(call MESSAGE,"Follow-up build $(pkgname)")
@@ -896,6 +923,7 @@ define FOLLOWUP # (control-flag(s))
 	$(Q)$(if $(filter $($(PKG)_KEEP_BUILD_DIR),NO),$(call CLEANUP))
 	$(if $(filter $(PKG_DESTINATION),HOST),$(call HOST_FOLLOWUP),$(call TARGET_FOLLOWUP))
 	$(foreach hook,$($(PKG)_POST_FOLLOWUP_HOOKS),$(call $(hook))$(sep))
+	$(if $(filter $(PKG_DESTINATION),TARGET),$(call TARGET_FILES_LIST,after))
 	$(Q)$(if $(filter $(1),$(PKG_NO_TOUCH)),,$(call TOUCH))
 	$(Q)$(call ENDUP)
 endef

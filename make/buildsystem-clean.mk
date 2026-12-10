@@ -29,6 +29,7 @@ staging-clean:
 
 target-clean:
 	-rm -rf $(TARGET_DIR)
+	-rm -rf $(TARGET_FILES_LIST_DIR)
 
 # the build logs of the packages (support/scripts/build-log-shell) and makelog
 log-clean:

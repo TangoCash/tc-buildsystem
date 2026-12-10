@@ -77,6 +77,20 @@ ifeq ($(BS_PACKAGE_DMXCSA),y)
   endif
 endif
 
+# opkg and the .ipk add-ons (package/pkg-ipk.mk): on the boxes with room
+# for them; neutrino gets its package manager there
+NI_OPKG_BOXSERIES = \
+	hd5x hd6x \
+	vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse vuduo
+
+NI_OPKG = $(if $(filter $(BOXSERIES),$(NI_OPKG_BOXSERIES)),y,n)
+
+# opkg: the feed of the .ipk add-ons; the image looks in
+# <url>/<abi>/<box model>, <abi> from the toolchain, e.g. gcc16.2.0-glibc2.44
+# ('make ipk-feed' in package/pkg-ipk.mk,
+# rootfs-opkg-feed in make/target-rootfs.mk); empty for no feed
+BS_PACKAGE_OPKG_FEED_URL ?= http://neutrino-images.de/neutrino-images/addons
+
 # boxes with no room in the root filesystem for the web interface extras
 NI_SHORT_OF_FLASH = nevis
 

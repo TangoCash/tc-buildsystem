@@ -97,6 +97,10 @@ endif
 ifeq ($(NI_DMXCSA),y)
 NI_IMAGE_PACKAGES += dmxcsa
 endif
+# see NI_OPKG in package/pkg-configuration.mk
+ifeq ($(NI_OPKG),y)
+NI_IMAGE_PACKAGES += opkg
+endif
 
 NI_IMAGE_BUILD = $(filter-out $(filter-out $(NI_IMAGE_REQUIRED),$(BS_PACKAGES_SKIP)),$(NI_IMAGE_PACKAGES))
 

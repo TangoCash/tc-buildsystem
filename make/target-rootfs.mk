@@ -18,6 +18,10 @@ target-strip: | $(TARGET_DIR)
 
 .version: $(TARGET_DIR)/.version
 $(TARGET_DIR)/.version: | $(TARGET_DIR)
+ifeq ($(NI_OPKG),y)
+	test -n "$(IPK_ABI)" || \
+		{ echo "cannot tell the gcc and glibc version of $(TARGET_CC)"; exit 1; }
+endif
 	echo "distro=NI"							 > $(@)
 	echo "imagename=NI \o/ Neutrino-Image$(if $(NEUTRINO_FLAVOUR_DESC), $(NEUTRINO_FLAVOUR_DESC))" >> $(@)
 	echo "imagedescription=$(IMAGE_DESC)"					>> $(@)
@@ -30,6 +34,10 @@ $(TARGET_DIR)/.version: | $(TARGET_DIR)
 	echo "homepage=www.neutrino-images.de"					>> $(@)
 ifeq ($(BOXTYPE),$(filter $(BOXTYPE),armbox mipsbox))
 	echo "imagedir=$(IMAGE_SUBDIR)"						>> $(@)
+endif
+# the ABI level of the .ipk add-ons the image takes (package/pkg-ipk.mk)
+ifeq ($(NI_OPKG),y)
+	echo "ipk-abi=$(IPK_ABI)"						>> $(@)
 endif
 # Image info shows gui as GUI;
 # neutrino and libstb-hal tell which of their states the image holds
@@ -114,7 +122,7 @@ endif
 
 # -----------------------------------------------------------------------------
 
-rootfs: target-finish $(ROOTFS_DIR) rootfs-cleanup rootfs-strip
+rootfs: target-finish $(ROOTFS_DIR) rootfs-cleanup rootfs-strip rootfs-opkg-status rootfs-opkg-feed
 ifeq ($(BOXTYPE),coolstream)
 	$(MAKE) rootfs-tarball
 endif
@@ -153,6 +161,52 @@ endif
 # strip bins and libs in root filesystem
 rootfs-strip: $(ROOTFS_DIR)
 	$(MAKE) strip STRIP_DIR=$(ROOTFS_DIR)
+
+# -----------------------------------------------------------------------------
+
+# the image as package ni-image in opkg's status file: it provides the
+# sonames and symbol versions of its libraries, which .ipk add-ons depend on
+# (package/pkg-ipk.mk); building an add-on reads them from here
+ROOTFS_OPKG_STATUS = $(ROOTFS_DIR)$(localstatedir)/lib/opkg/status
+
+rootfs-opkg-status: $(ROOTFS_DIR)
+	$(INSTALL) -d $(dir $(ROOTFS_OPKG_STATUS))
+	touch $(ROOTFS_OPKG_STATUS)
+	awk -v RS= -v ORS='\n\n' '!/^Package: ni-image\n/' $(ROOTFS_OPKG_STATUS) > $(ROOTFS_OPKG_STATUS).tmp
+	{ \
+		echo "Package: ni-image"; \
+		echo "Version: $(IMAGE_VERSION)"; \
+		echo "Architecture: $(BOXMODEL)"; \
+		echo "Essential: yes"; \
+		echo "Status: install ok installed"; \
+		echo "Installed-Size: $$(du -sk $(ROOTFS_DIR) | cut -f1)"; \
+		echo "Installed-Time: $$(date +%s)"; \
+		echo "Provides: $$(support/scripts/elf-deps.sh provides $(TARGET_READELF) \
+			$(ROOTFS_DIR)$(base_libdir) $(ROOTFS_DIR)$(libdir) | paste -sd, - | sed 's/,/, /g')"; \
+		echo "Description: NI image $(IMAGE_VERSION) for $(BOXMODEL)"; \
+		echo; \
+	} >> $(ROOTFS_OPKG_STATUS).tmp
+	mv $(ROOTFS_OPKG_STATUS).tmp $(ROOTFS_OPKG_STATUS)
+# no files of its own, but opkg looks for its list as for any package
+	$(INSTALL) -d $(dir $(ROOTFS_OPKG_STATUS))info
+	touch $(dir $(ROOTFS_OPKG_STATUS))info/ni-image.list
+	@$(call MESSAGE,"ni-image provides $$(awk -v RS= '/^Package: ni-image\n/' $(ROOTFS_OPKG_STATUS) \
+		| sed -n 's/^Provides: //p' | tr ',' '\n' | grep -c .) entries")
+
+# -----------------------------------------------------------------------------
+
+# the feed of the .ipk add-ons for the ABI level of this image, in an image
+# with opkg; written here and not with opkg, which is not built again when
+# the toolchain changes
+rootfs-opkg-feed: $(ROOTFS_DIR)
+ifneq ($(BS_PACKAGE_OPKG_FEED_URL),)
+	if [ -d $(ROOTFS_DIR)$(sysconfdir)/opkg ]; then \
+		test -n "$(IPK_ABI)" || \
+			{ echo "cannot tell the gcc and glibc version of $(TARGET_CC)"; exit 1; }; \
+		echo "src/gz ni-addons $(BS_PACKAGE_OPKG_FEED_URL)/$(IPK_SUBDIR)" \
+			> $(ROOTFS_DIR)$(sysconfdir)/opkg/ni-addons.conf; \
+	fi
+endif
 
 # -----------------------------------------------------------------------------
 
@@ -240,5 +294,7 @@ PHONY += rootfs
 PHONY += $(ROOTFS_DIR)
 PHONY += rootfs-cleanup
 PHONY += rootfs-strip
+PHONY += rootfs-opkg-status
+PHONY += rootfs-opkg-feed
 
 PHONY += strip
