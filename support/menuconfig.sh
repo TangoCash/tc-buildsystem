@@ -244,18 +244,39 @@ menu_options() {
 	done
 }
 
-# 4. Neutrino plugins: --disable-<plugin> in BS_NEUTRINO_PLUGINS_CONF_OPTS
+# 4. Neutrino plugins in BS_NEUTRINO_PLUGINS_CONF_OPTS: --disable-all, then
+# --enable-<plugin> for every chosen one (configure.ac of the plugins:
+# --disable-all switches off all plugins that are on by default, single ones
+# come back with --enable-<plugin>); plugins added to the sources later stay
+# off until chosen. A value without --disable-all, or one with only
+# --disable-<plugin> after it (as this menu wrote it before), is read the old
+# way: a plugin is built unless disabled, or enabled when off by default.
 menu_plugins() {
-	local var=BS_NEUTRINO_PLUGINS_CONF_OPTS opts plugins p items=() keep=() sel o
+	local var=BS_NEUTRINO_PLUGINS_CONF_OPTS opts plugins defoff p items=() keep=() sel o whitelist=n
 	if [ ! -f "$PLUGINS_CONFIGURE" ]; then
 		wt --msgbox "$PLUGINS_CONFIGURE fehlt.\nDie Plugin-Liste kommt aus den Quellen der neutrino-plugins (erst nach 'make neutrino-plugins' bzw. dem ersten Checkout vorhanden)." 11 70
 		return
 	fi
 	opts=" $(cfg get $var) "
-	plugins=$(sed -nE 's/^AC_ARG_ENABLE\(([A-Za-z0-9_-]+),.*/\1/p' "$PLUGINS_CONFIGURE" | tr "\n" " ")
+	# every plugin but the switch 'all' itself
+	plugins=$(sed -nE 's/^AC_ARG_ENABLE\(([A-Za-z0-9_-]+),.*/\1/p' "$PLUGINS_CONFIGURE" | grep -vx all | tr "\n" " ")
+	# plugins off by default (their default is "no", not $enable_all)
+	defoff=" $(awk '/^AC_ARG_ENABLE\(/ { n = $0; sub(/^AC_ARG_ENABLE\(/, "", n); sub(/,.*/, "", n) }
+		/^[[:space:]]*\[enable_[A-Za-z0-9_]+="no"\]\)/ { print n }' "$PLUGINS_CONFIGURE" | tr "\n" " ") "
+	if [[ "$opts" == *" --disable-all "* ]]; then
+		for p in $plugins; do
+			[[ "$opts" == *" --enable-$p "* ]] && whitelist=y
+		done
+	fi
 	for p in $plugins; do
-		local d="" state=ON
-		[[ "$opts" == *" --disable-$p "* ]] && state=OFF
+		local d="" state=OFF
+		if [ $whitelist = y ]; then
+			[[ "$opts" == *" --enable-$p "* ]] && state=ON
+		elif [[ "$opts" == *" --enable-$p "* ]]; then
+			state=ON
+		elif [[ "$defoff" != *" $p "* && "$opts" != *" --disable-$p "* ]]; then
+			state=ON
+		fi
 		grep -q -- "--disable-$p\b" "$PLUGINS_MK" && d="(vom Buildsystem ggf. abgeschaltet)"
 		items+=("$p" "$d" "$state")
 	done
@@ -266,17 +287,14 @@ menu_plugins() {
 	# options in the variable that are not about a plugin stay
 	for o in $opts; do
 		[[ "$o" == --disable-* || "$o" == --enable-* ]] &&
-			[[ " $plugins " == *" ${o#--*able-} "* ]] && continue
+			[[ " all $plugins " == *" ${o#--*able-} "* ]] && continue
 		keep+=("$o")
 	done
+	keep+=("--disable-all")
 	for p in $plugins; do
-		[[ "$sel" == *" $p "* ]] || keep+=("--disable-$p")
+		[[ "$sel" == *" $p "* ]] && keep+=("--enable-$p")
 	done
-	if [ ${#keep[@]} -eq 0 ]; then
-		cfg unset $var
-	else
-		cfg set $var "$(printf '%s\n' "${keep[@]}")"
-	fi
+	cfg set $var "$(printf '%s\n' "${keep[@]}")"
 }
 
 # packages of 'make image' (make/ni.mk) for the BOXMODEL of config.local:
