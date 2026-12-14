@@ -23,11 +23,14 @@
 #   <PKG>_IPK_DLOPEN       sonames the files open with dlopen(): dealt with
 #                          like those in NEEDED
 #   <PKG>_IPK_DEPENDS      further Depends
-#   <PKG>_IPK_DESCRIPTION  a line for the package manager
+#   <PKG>_IPK_DESCRIPTION  a line for the package manager, the package name
+#                          by default; a git commit as version is added
 #   <PKG>_IPK_SECTION      the Section, optional by default; neutrino's
 #                          package manager offers to remove only packages
 #                          of the sections optional and neutrino-plugin
-#   <PKG>_IPK_VERSION      the version, $(<PKG>_VERSION) by default
+#   <PKG>_IPK_VERSION      the version, $(<PKG>_VERSION) by default; where
+#                          that is a git commit, the version the commit
+#                          is of, 0 by default
 #   files/<pkg>.preinst, files/<pkg>.postinst, files/<pkg>.prerm and
 #   files/<pkg>.postrm     the scripts of the add-on
 #
@@ -61,7 +64,9 @@ IPK_FEED ?= y
 # the ABI level of the image and its add-ons, from the gcc and glibc version
 # of the toolchain, e.g. gcc16.2.0-glibc2.44 (ipk-abi.sh): all images built
 # with one toolchain share the add-ons
-IPK_ABI = $(call lazy-once,IPK_ABI,$$(shell $(SUPPORT_DIR)/scripts/ipk-abi.sh $(TARGET_CC)))
+# (with PATH, which has the toolchain: make before 4.4 runs $(shell) with
+# the PATH it was started with, not the one of the makefiles)
+IPK_ABI = $(call lazy-once,IPK_ABI,$$(shell PATH='$(PATH)' $(SUPPORT_DIR)/scripts/ipk-abi.sh $(TARGET_CC)))
 
 # packing for the group of the box: on the command line, or when one of the
 # goals is the add-on of a package for the group; the add-ons it needs
@@ -94,7 +99,15 @@ IPK_FILES_EXCLUDE = \
 # package/<pkg>, or package/<group>/<pkg>
 ipk-package-dir = $(or $(wildcard $(PACKAGE_DIR)/$(1)),$(firstword $(wildcard $(PACKAGE_DIR)/*/$(1))),$(PACKAGE_DIR)/$(1))
 
-ipk-version = $(or $($(call UPPERCASE,$(1))_IPK_VERSION),$($(call UPPERCASE,$(1))_VERSION),0)-$(IMAGE_DATE)
+# the version of the add-on, with the date of the build as revision, so
+# opkg upgrades to a newer build of the same version: 1.14.10-202612131316.
+# A git commit as version opkg cannot order, nor anybody read: the version
+# is <PKG>_IPK_VERSION or 0 then, 5.15.19-202612131316 or 0-202612131316,
+# and the commit, shortened, goes to the description: (git fbed962).
+ipk-commit = $(shell printf '%s\n' '$(1)' | grep -xE '[0-9a-f]{40}' | cut -c1-7)
+ipk-version = $(or $(if $(call ipk-commit,$($(call UPPERCASE,$(1))_VERSION)),$($(call UPPERCASE,$(1))_IPK_VERSION),$(or $($(call UPPERCASE,$(1))_IPK_VERSION),$($(call UPPERCASE,$(1))_VERSION))),0)-$(IMAGE_DATE)
+ipk-description = $(or $($(call UPPERCASE,$(1))_IPK_DESCRIPTION),$(1))$(call ipk-description-commit,$(call ipk-commit,$($(call UPPERCASE,$(1))_VERSION)))
+ipk-description-commit = $(if $(1),$(space)(git $(1)))
 
 ipk-file = $(IPK_DIR)/$(1)_$(call ipk-version,$(1))_$(IPK_ARCH).ipk
 
@@ -160,7 +173,7 @@ define ipk-package # (pkg)
 			$(IPK_BUILD_DIR)/$(1)/data$(base_libdir) $(IPK_BUILD_DIR)/$(1)/data$(libdir) \
 			| paste -sd, - | sed 's/,/, /g'); \
 		if [ -n "$$provides" ]; then echo "Provides: $$provides"; fi; \
-		echo "Description: $(or $($(call UPPERCASE,$(1))_IPK_DESCRIPTION),$(1))"; \
+		echo "Description: $(call ipk-description,$(1))"; \
 	} > $(IPK_BUILD_DIR)/$(1)/CONTROL/control
 	for s in preinst postinst prerm postrm; do \
 		if [ -f $(call ipk-package-dir,$(1))/files/$(1).$$s ]; then \

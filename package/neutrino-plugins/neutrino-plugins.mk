@@ -62,9 +62,10 @@ NEUTRINO_PLUGINS_CONF_OPTS += \
 ifeq ($(BOXTYPE),coolstream)
   ifeq ($(BOXSERIES),hd1)
     NEUTRINO_PLUGINS_CONF_OPTS += \
+	--disable-dailyme \
 	--disable-spiegel_tv_doc \
 	--disable-sysinfo \
-	--disable-tierwelt_tv
+	--disable-tierwelt
   endif
   NEUTRINO_PLUGINS_CONF_OPTS += \
 	--disable-showiframe \
