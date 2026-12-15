@@ -83,7 +83,7 @@ NI_IMAGE_PACKAGES += \
 	python-pip \
 	python-streamlink \
 	python-yt-dlp \
-	openhbbtvbrowser
+	wpe-browser
   endif
   ifeq ($(DEBUG),yes)
 NI_IMAGE_PACKAGES += \
