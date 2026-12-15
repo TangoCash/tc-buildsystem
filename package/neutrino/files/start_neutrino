@@ -70,6 +70,14 @@ do_restart() {
 }
 
 while true; do
+	# evo instead of neutrino (package/evo: /etc/init.d/start_evo), chosen
+	# with /var/etc/.evo; checked before each start, so a restart of
+	# neutrino switches over too
+	if [ -e /var/etc/.evo ] && [ -x /etc/init.d/start_evo ]; then
+		LOGINFO "/var/etc/.evo: starting evo instead of neutrino"
+		exec /etc/init.d/start_evo
+	fi
+
 	do_cleanup
 
 	if [ -e /var/etc/.coredump ]; then
