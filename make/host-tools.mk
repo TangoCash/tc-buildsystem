@@ -13,6 +13,12 @@ host-tools: $(BUILD_DIR) $(HOST_DIR) $(HOST_DIR_GIT) $(HOST_DEPS_DIR) \
 	host-cmake \
 	host-pkgconf \
 	$(PKG_CONFIG) \
+	host-m4 \
+	host-gperf \
+	host-bison \
+	host-flex \
+	host-help2man \
+	host-texinfo \
 	host-ncurses \
 	host-kmod \
 	host-mtd-utils \

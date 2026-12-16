@@ -297,10 +297,11 @@ ifneq ($(IMAGE_LAYOUT),subdirboot)
 	$(SED) 's|^CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE=""|' $(KERNEL_OBJ_DIR)/.config
 endif
 ifeq ($(LINUX_KERNEL_OLDCONFIG),olddefconfig)
-	# Kconfig of 5.x asks the compiler; without the toolchain (crosstool
-	# needs only the headers, which go without a config) kernel.do_compile
-	# does it
-	if type $(TARGET_CC) >/dev/null 2>&1; then \
+	# Kconfig of 5.x asks the compiler and the linker; without the toolchain
+	# (crosstool needs only the headers, which go without a config)
+	# kernel.do_compile does it. The linker tells: host-ccache puts a link for
+	# the cross gcc into host/bin before there is a toolchain behind it
+	if type $(TARGET_LD) >/dev/null 2>&1; then \
 		$(MAKE) -C $(BUILD_DIR)/$(KERNEL_DIR) $(LINUX_KERNEL_MAKE_VARS) olddefconfig; \
 	fi
 else
