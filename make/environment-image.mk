@@ -97,6 +97,13 @@ else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),hd60 hd61 multibox multiboxse))
     $(error IMAGE_LAYOUT = single is only possible on the hd5x boxes (hd51 bre2ze4k h7 e4hdultra protek4k), not on $(BOXMODEL))
   endif
   IMAGE_LAYOUT ?= subdirboot
+else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),osmini4k osmio4k osmio4kplus))
+  # four partition pairs (kernelN, rootfsN) as in oe-alliance; the Edision
+  # kernel has no subdirboot initramfs
+  ifeq ($(IMAGE_LAYOUT),subdirboot)
+    $(error IMAGE_LAYOUT = subdirboot is not possible on $(BOXMODEL))
+  endif
+  IMAGE_LAYOUT ?= single
 else
   IMAGE_LAYOUT ?= single
 endif
