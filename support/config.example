@@ -59,6 +59,13 @@ MAINTAINER = $(shell whoami)
 #BOXMODEL = vuuno4kse
 #BOXMODEL = vuduo
 
+# images of several armbox models without 'make clean' in between:
+# 'make box-images' builds one after the other (a layout behind a colon,
+# the box set up last is the one to work with); 'make box-switch
+# BOXMODEL=...' switches the build directories only (see
+# make/buildsystem-boxswitch.mk)
+#BOX_IMAGES = hd51:single hd60 osmio4kplus hd51
+
 # -----------------------------------------------------------------------------
 
 # Neutrino to build, with its libstb-hal

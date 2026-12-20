@@ -247,6 +247,7 @@ include package/Makefile.in
 
 include make/buildsystem-bootstrap.mk
 include make/buildsystem-clean.mk
+include make/buildsystem-boxswitch.mk
 include make/buildsystem-helpers.mk
 include make/buildsystem-prerequisites.mk
 include make/buildsystem-toolcheck.mk

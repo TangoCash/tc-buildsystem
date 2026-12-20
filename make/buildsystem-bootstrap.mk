@@ -9,13 +9,15 @@ BOXMODEL_STAMP = $(BUILD_DIR)/.$(BOXTYPE)-$(BOXMODEL)
 # Refuse to build for another box than the one $(BUILD_DIR) was
 # bootstrapped for; $(DEPS_DIR) and $(TARGET_DIR) would mix both boxes.
 # Only checked in the top level make and not for cleaning, information
-# and source handling targets, nor for 'make images', which cleans per box.
+# and source handling targets, nor for 'make images', which cleans per box,
+# and 'make box-switch' / 'box-images' (make/buildsystem-boxswitch.mk).
 BOXMODEL_CHECK_SKIP_GOALS = \
 	help printenv print-targets .print-phony local-files \
 	toolcheck bashcheck crosscheck varcheck \
 	init preqs download ni-sources update update-% switch-url \
 	crosstool crosstools crosstool.% crosstools.% \
-	images ni-images
+	images ni-images \
+	box-switch box-switch-kernel-version box-images
 
 BS_IGNORE_BOXMODEL_CHECK ?= n
 

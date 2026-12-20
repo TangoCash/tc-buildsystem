@@ -10,8 +10,9 @@
 # line, as on the box (/usr/bin/foo).
 #
 # A file of another package's list that PKG changed is moved to PKG's list,
-# with a warning: the last package that writes a file owns it. Packages
-# built while PKG is (a hook that runs $(MAKE) <pkg>) keep their files.
+# with a warning: the last package that writes a file owns it; the other
+# package is noted in LISTDIR/PKG.taken. Packages built while PKG is (a hook
+# that runs $(MAKE) <pkg>) keep their files.
 
 LC_ALL=C
 
@@ -63,6 +64,10 @@ case "$mode" in
 			for f in $taken; do
 				echo "pkg-files.sh: WARNING: $pkg overwrites $f of ${o%.list}" >&2
 			done
+			# whose files PKG took: they are gone with PKG's files
+			# (box-switch, make/buildsystem-boxswitch.mk)
+			echo "${o%.list}" >> "$listdir/$pkg.taken"
+			sort -u -o "$listdir/$pkg.taken" "$listdir/$pkg.taken"
 			grep -vFxf "$list.new" "$other" > "$other.tmp"
 			mv "$other.tmp" "$other"
 		done
