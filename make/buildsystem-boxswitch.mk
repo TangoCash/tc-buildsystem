@@ -40,6 +40,7 @@ BOX_SWITCH_PACKAGES = \
 	hd5x-drivers hd5x-libgles \
 	hd6x-drivers hd6x-libs hd6x-mali-drivers hd6x-libgles \
 	edision-drivers edision-libgles edision-firmware \
+	wlan-qcacld-20 firmware-qca6174 \
 	vuplus-drivers vuplus-libgles vuplus-platform-util \
 	libgles \
 	dmxcsa \

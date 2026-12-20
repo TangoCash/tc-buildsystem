@@ -100,6 +100,13 @@ if [ ! -e /dev/dbox/oled0 ] && [ -e /dev/dbox/lcd0 ]; then
 	ln -s lcd0 /dev/dbox/oled0
 fi
 
+# the internal Wi-Fi of the osmio4k and osmio4kplus (QCA6174, wlan.ko of
+# wlan-qcacld-20 needs cfg80211), as in buildsystem-tangos
+if [ -e /lib/modules/$(uname -r)/extra/wlan.ko ]; then
+	load_module kernel/net/wireless/cfg80211.ko
+	load_module extra/wlan.ko
+fi
+
 # fire up network/wlan
 service network start
 service chrony start
