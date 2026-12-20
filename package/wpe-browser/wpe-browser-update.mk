@@ -6,7 +6,10 @@
 
 # like openhbbtvbrowser-update: the browser, its scripts and neutrino plugin,
 # stripped, with the WPE WebKit stack it runs on and the libraries the image
-# does not have; the image's are checked before the install (requires.txt)
+# does not have; the image's are checked before the install (requires.txt).
+# One update for all armboxes: nothing in it is tied to the GL driver (the
+# backend chooses its platform at run time, package/wpebackend-stb), the
+# driver and its EGL/GLES names stay the image's.
 WPE_BROWSER_UPDATE_FILES = \
 	$(bindir)/wpe-browser \
 	$(datadir)/wpe-browser \
@@ -16,17 +19,16 @@ WPE_BROWSER_UPDATE_FILES = \
 
 # what WPE WebKit starts or dlopen()s, so no NEEDED entry names it: its
 # processes and injected bundle, the backend, GIO's TLS module, the ICU data
-# archive, fontconfig's configuration (the images have none) and the sonames
-# libepoxy opens (libgles: links to the box's GL driver, which the image has)
+# archive and fontconfig's configuration (the images have none). Not the
+# sonames libepoxy opens (libEGL.so.1, libGLESv2.so.2): links to the box's
+# driver, set up by files/gl-links.sh where the image lacks them
 WPE_BROWSER_UPDATE_WPE_FILES = \
 	$(libexecdir)/wpe-webkit-2.0 \
 	$(libdir)/wpe-webkit-2.0 \
 	$(libdir)/libWPEBackend-stb.so \
 	$(libdir)/gio/modules/libgioopenssl.so \
 	$(datadir)/icu \
-	$(sysconfdir)/fonts/fonts.conf \
-	$(libdir)/libEGL.so.1 \
-	$(libdir)/libGLESv2.so.2
+	$(sysconfdir)/fonts/fonts.conf
 
 # libraries every image has: those neutrino needs, the toolchain's in /lib,
 # and the GL driver of the box (blobs)
@@ -47,6 +49,7 @@ WPE_BROWSER_UPDATE_NEUTRINO = \
 define WPE_BROWSER_UPDATE_SCRIPTS
 	cat $(PACKAGE_DIR)/wpe-browser/files/update-check.sh	>> $(PREINSTALL_SH)
 	echo "killall wpe-browser openhbbtvbrowser 2>/dev/null; sleep 1"	>> $(PREINSTALL_SH)
+	cat $(PACKAGE_DIR)/wpe-browser/files/gl-links.sh	>> $(POSTINSTALL_SH)
 	echo "wget -q -O /dev/null http://localhost/control/reloadplugins"	>> $(POSTINSTALL_SH)
 	echo "wget -q -O /dev/null 'http://localhost/control/message?popup=WPE-Browser%20installiert.'"	>> $(POSTINSTALL_SH)
 endef
@@ -105,30 +108,13 @@ define WPE_BROWSER_UPDATE_REQUIREMENTS
 	rm -f $(WPE_BROWSER_UPDATE_IN_IMAGE) $(WPE_BROWSER_UPDATE_NEEDED) $(WPE_BROWSER_UPDATE_LIBS)
 endef
 
-# one update for the boxes of a GLES driver (as package/libgles chooses it):
-# the driver stays the image's, the rest is the same for all of them; the
-# update installs only on these boxes (box_model of /.version)
-WPE_BROWSER_UPDATE_HD5X = hd51 bre2ze4k h7 e4hdultra protek4k
-WPE_BROWSER_UPDATE_HD6X = hd60 hd61 multibox multiboxse
-WPE_BROWSER_UPDATE_VUPLUS = vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse
-WPE_BROWSER_UPDATE_EDISION = osmini4k osmio4k osmio4kplus
-
-ifeq ($(BOXMODEL),$(filter $(BOXMODEL),$(WPE_BROWSER_UPDATE_HD5X)))
-  WPE_BROWSER_UPDATE_FAMILY = hd5x
-  WPE_BROWSER_UPDATE_BOXES = $(WPE_BROWSER_UPDATE_HD5X)
-else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),$(WPE_BROWSER_UPDATE_HD6X)))
-  WPE_BROWSER_UPDATE_FAMILY = hd6x
-  WPE_BROWSER_UPDATE_BOXES = $(WPE_BROWSER_UPDATE_HD6X)
-else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),$(WPE_BROWSER_UPDATE_VUPLUS)))
-  WPE_BROWSER_UPDATE_FAMILY = vuplus
-  WPE_BROWSER_UPDATE_BOXES = $(WPE_BROWSER_UPDATE_VUPLUS)
-else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),$(WPE_BROWSER_UPDATE_EDISION)))
-  WPE_BROWSER_UPDATE_FAMILY = edision
-  WPE_BROWSER_UPDATE_BOXES = $(WPE_BROWSER_UPDATE_EDISION)
-else
-  WPE_BROWSER_UPDATE_FAMILY = $(BOXMODEL)
-  WPE_BROWSER_UPDATE_BOXES = $(BOXMODEL)
-endif
+# the boxes the update is for (box_model of /.version): the armboxes with
+# their GL driver (package/libgles)
+WPE_BROWSER_UPDATE_BOXES = \
+	hd51 bre2ze4k h7 e4hdultra protek4k \
+	hd60 hd61 multibox multiboxse \
+	vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse \
+	osmini4k osmio4k osmio4kplus
 
 wpe-browser-update:
 	$(MAKE) neutrino wpe-browser
@@ -143,7 +129,7 @@ wpe-browser-update:
 			UPDATE_TYPE=A \
 			UPDATE_DATE=$(shell date +%Y%m%d%H%M) \
 			UPDATE_MD5FILE=$(UPDATE_MD5FILE_BOXMODEL) \
-			UPDATE_NAME=$(IMAGE_PREFIX)-$(BOXTYPE_SC)-$(WPE_BROWSER_UPDATE_FAMILY)$(NEUTRINO_FLAVOUR_TAG)-wpe-browser \
-			UPDATE_DESC='"WPE-Browser [$(BOXTYPE_SC)][$(WPE_BROWSER_UPDATE_FAMILY)] Addon"'
+			UPDATE_NAME=$(IMAGE_PREFIX)-$(BOXTYPE_SC)$(NEUTRINO_FLAVOUR_TAG)-wpe-browser \
+			UPDATE_DESC='"WPE-Browser [$(BOXTYPE_SC)] Addon"'
 
 PHONY += wpe-browser-update

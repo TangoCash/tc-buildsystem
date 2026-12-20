@@ -2,7 +2,7 @@
 # ---- is the update for this box, does the image have what it needs? ---------
 #
 # Added to the update's preinstall.sh by wpe-browser-update.mk. ctrl/requires.txt
-# names the boxes the update is for (one GLES driver family) and what the
+# names the boxes the update is for (the armboxes) and what the
 # browser takes from the image, as the update leaves out the libraries every
 # image has:
 #   box <model>         a box the update is for (box_model of /.version)

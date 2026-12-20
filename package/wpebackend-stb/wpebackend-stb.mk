@@ -7,8 +7,12 @@
 # libwpe backend for the boxes: WPE WebKit renders with EGL straight into
 # a native window of the box's driver. Broadcom (hd51 and the like, Vu+
 # 4K): an NXPL window on the graphics plane, scaled to the display, as
-# WPEBackend-rdk's bcm-nexus backend; HiSilicon (hd6x, Mali-450): a Mali
-# fbdev window on fb0, as Qt's eglfs_mali. Sources: backend/ of wpe-browser
+# WPEBackend-rdk's bcm-nexus backend; Broadcom with the v3dplatform layer
+# (Edision): a V3D window on fb0; HiSilicon (hd6x, Mali-450): a Mali fbdev
+# window on fb0, as Qt's eglfs_mali. All of them are built in, the one of
+# the box's driver is chosen at run time (the drivers are opened with
+# dlopen(), none is linked): one build runs on all boxes, which the update
+# and the add-on of wpe-browser rely on. Sources: backend/ of wpe-browser
 # in source/wpe-browser, cloned or updated (git pull) before each build, as
 # package/wpe-browser does.
 WPEBACKEND_STB_VERSION = main
@@ -19,14 +23,8 @@ WPEBACKEND_STB_SITE_METHOD = ni-git
 
 WPEBACKEND_STB_DEPENDENCIES = libwpe glib2 libgles
 
-ifeq ($(BOXMODEL),$(filter $(BOXMODEL),hd60 hd61 multibox multiboxse))
-WPEBACKEND_STB_PLATFORM = mali
-# the Edision driver (edision-libgles) has the v3dplatform layer, no Nexus
-else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),osmini4k osmio4k osmio4kplus))
-WPEBACKEND_STB_PLATFORM = v3d
-else
-WPEBACKEND_STB_PLATFORM = nxpl
-endif
+# libgles: the EGL headers; the driver itself only at run time
+WPEBACKEND_STB_PLATFORM = auto
 
 WPEBACKEND_STB_SRC_DIR = $(SOURCE_DIR)/wpe-browser/backend
 WPEBACKEND_STB_OBJ_DIR = $(BUILD_DIR)/wpebackend-stb-obj
