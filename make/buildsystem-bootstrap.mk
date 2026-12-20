@@ -134,14 +134,15 @@ $(UPDATE_DIR) \
 $(ADDONS_DIR):
 	$(INSTALL) -d $(@)
 
-# the feeds of the add-ons of the box and of its group, for the ABI level
-# of the toolchain: in the recipe, not as a prerequisite, so the ABI level
-# is worked out when the toolchain is there ('make crosstool' builds it in
-# the same run, before its 'clean')
+# the feeds of the add-ons of the box, of its group and of all armboxes, for
+# the ABI level of the toolchain: in the recipe, not as a prerequisite, so
+# the ABI level is worked out when the toolchain is there ('make crosstool'
+# builds it in the same run, before its 'clean')
 addons-dirs: | $(ADDONS_DIR)
 	$(if $(IPK_ABI),\
 		$(INSTALL) -d $(ADDONS_DIR)/$(IPK_ABI)/$(BOXMODEL) \
-			$(if $(NI_OPKG_GROUP),$(ADDONS_DIR)/$(IPK_ABI)/$(NI_OPKG_GROUP)),\
+			$(if $(NI_OPKG_GROUP),$(ADDONS_DIR)/$(IPK_ABI)/$(NI_OPKG_GROUP)) \
+			$(if $(NI_OPKG_COMMON),$(ADDONS_DIR)/$(IPK_ABI)/$(NI_OPKG_COMMON)),\
 		@echo "addons-dirs: no ABI level without the toolchain, skipped")
 
 PHONY += addons-dirs

@@ -206,6 +206,7 @@ ifneq ($(BS_PACKAGE_OPKG_FEED_URL),)
 		{ \
 			echo "src/gz ni-addons $(BS_PACKAGE_OPKG_FEED_URL)/$(IPK_ABI)/$(BOXMODEL)"; \
 			$(if $(NI_OPKG_GROUP),echo "src/gz ni-addons-$(NI_OPKG_GROUP) $(BS_PACKAGE_OPKG_FEED_URL)/$(IPK_ABI)/$(NI_OPKG_GROUP)";) \
+			$(if $(NI_OPKG_COMMON),echo "src/gz ni-addons-$(NI_OPKG_COMMON) $(BS_PACKAGE_OPKG_FEED_URL)/$(IPK_ABI)/$(NI_OPKG_COMMON)";) \
 		} > $(ROOTFS_DIR)$(sysconfdir)/opkg/ni-addons.conf; \
 	fi
 endif
