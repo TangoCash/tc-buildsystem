@@ -102,6 +102,11 @@ NI_OPKG_GROUP = $(strip \
 	$(if $(filter $(BOXSERIES),$(NI_OPKG_GROUP_V3D)),v3d) \
 	$(if $(filter $(BOXSERIES),$(NI_OPKG_GROUP_MALI)),mali))
 
+# opkg: the add-ons all armboxes share, whatever their GL driver (the WPE
+# browser, whose backend chooses the driver at run time): packed once, in
+# a feed of their own, which every armbox image looks in
+NI_OPKG_COMMON = $(if $(filter $(BOXTYPE),armbox),armbox)
+
 # opkg: the feed of the .ipk add-ons; the image looks in
 # <url>/<abi>/<box model>, and in <url>/<abi>/<group> where the box is in
 # one, <abi> from the toolchain, e.g. gcc16.2.0-glibc2.44
