@@ -94,6 +94,12 @@ showiframe.sh bootlogo.m2v
 # mdev coldplug for node permissions
 service mdev start
 
+# neutrino and display_msg write to /dev/dbox/oled0; the driver of the
+# osmini4k has its front display as lcd0 only (link as in buildsystem-tangos)
+if [ ! -e /dev/dbox/oled0 ] && [ -e /dev/dbox/lcd0 ]; then
+	ln -s lcd0 /dev/dbox/oled0
+fi
+
 # fire up network/wlan
 service network start
 service chrony start
