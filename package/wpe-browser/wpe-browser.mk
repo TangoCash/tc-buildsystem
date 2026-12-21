@@ -65,7 +65,7 @@ WPE_BROWSER_IPK_DLOPEN = \
 	libEGL.so.1 libGLESv2.so.2
 
 # https: GIO loads its TLS module (a plugin, no soname to follow)
-WPE_BROWSER_IPK_DEPENDS = glib-networking
+WPE_BROWSER_IPK_DEPENDENCIES = glib-networking
 wpe-browser-ipk: glib-networking-ipk
 
 WPE_BROWSER_IPK_VERSION = 0.1
