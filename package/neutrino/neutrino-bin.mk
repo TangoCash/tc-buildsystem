@@ -22,10 +22,12 @@ NEUTRINO_BIN_INDIVIDUAL_HOOKS += NEUTRINO_BIN_INSTALL
 # and static archives, and gdb wants the symbols. Every build of neutrino-bin
 # leaves a clean, stripped copy of it in $(ROOTFS_DIR) (.build/rootfs, or
 # its linuxrootfs1 with IMAGE_LAYOUT=subdirboot), made the way 'make rootfs'
-# makes it: copy, rootfs-cleanup, rootfs-strip (no strip with DEBUG=yes)
+# makes it: copy, rootfs-cleanup, rootfs-strip (no strip with DEBUG=yes),
+# rootfs-opkg-status (the image as ni-image, which the .ipk add-ons are
+# packed against: without it, they would take the image's libraries along)
 define NEUTRINO_BIN_ROOTFS
 	rm -rf $(ROOTFS_DIR)
-	$(MAKE) rootfs-cleanup rootfs-strip
+	$(MAKE) rootfs-cleanup rootfs-strip rootfs-opkg-status
 	@$(call MESSAGE,"Stripped copy of $(TARGET_DIR): $(ROOTFS_DIR)")
 endef
 NEUTRINO_BIN_TARGET_FINALIZE_HOOKS += NEUTRINO_BIN_ROOTFS
