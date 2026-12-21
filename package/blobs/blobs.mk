@@ -23,5 +23,10 @@ ifeq ($(BOXSERIES),edision4k)
 BLOBS_DEPENDENCIES += edision-firmware
 endif
 
+# the internal Wi-Fi of the osmio4k and osmio4kplus
+ifeq ($(BOXMODEL),$(filter $(BOXMODEL),osmio4k osmio4kplus))
+BLOBS_DEPENDENCIES += wlan-qcacld-20 firmware-qca6174
+endif
+
 blobs: | $(TARGET_DIR)
 	$(call virtual-package)
