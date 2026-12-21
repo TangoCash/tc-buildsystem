@@ -47,3 +47,27 @@ endef
 
 wpe-browser: | $(TARGET_DIR)
 	$(call generic-package,$(PKG_NO_EXTRACT) $(PKG_NO_PATCHES))
+
+# -----------------------------------------------------------------------------
+
+# 'make wpe-browser-ipk': the browser as add-on for opkg (package/pkg-ipk.mk),
+# for images without it (BS_PACKAGES_SKIP); WPE WebKit and what else the
+# image lacks come as add-ons of their own, from the packages that installed
+# them. Packed for the group of boxes with the GL driver of this one (v3d or
+# mali, NI_OPKG_GROUP), as the backend is built against it; a box in no
+# group gets it for itself.
+WPE_BROWSER_IPK_GROUP = $(if $(NI_OPKG_GROUP),YES)
+
+# libwpe opens the backend with dlopen() (wpe_loader_init), libepoxy the
+# sonames of the GL driver (package/libgles)
+WPE_BROWSER_IPK_DLOPEN = \
+	libWPEBackend-stb.so \
+	libEGL.so.1 libGLESv2.so.2
+
+# https: GIO loads its TLS module (a plugin, no soname to follow)
+WPE_BROWSER_IPK_DEPENDS = glib-networking
+wpe-browser-ipk: glib-networking-ipk
+
+WPE_BROWSER_IPK_VERSION = 0.1
+WPE_BROWSER_IPK_SECTION = neutrino-plugin
+WPE_BROWSER_IPK_DESCRIPTION = WPE-Browser (HbbTV, WPE WebKit)
