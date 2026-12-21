@@ -120,8 +120,8 @@ define ipk-package # (pkg)
 	@$(call MESSAGE,"Packing $(1) as .ipk for $(IPK_ARCH)")
 	@test -n "$(IPK_ARCH)" || \
 		{ echo "$(BOXMODEL) is in no group of boxes for add-ons (NI_OPKG_GROUP, NI_OPKG_COMMON)"; false; }
-	@test -f $(ROOTFS_OPKG_STATUS) || \
-		{ echo "$(ROOTFS_OPKG_STATUS) is missing; build the image first"; false; }
+	@grep -qx 'Package: ni-image' $(ROOTFS_OPKG_STATUS) 2>/dev/null || \
+		{ echo "$(ROOTFS_OPKG_STATUS) has no ni-image; build the image first ('make neutrino-bin' leaves it there too)"; false; }
 	@test -n "$(IPK_ABI)" || \
 		{ echo "cannot tell the gcc and glibc version of $(TARGET_CC)"; false; }
 	rm -rf $(IPK_BUILD_DIR)/$(1)
