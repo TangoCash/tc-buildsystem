@@ -11,7 +11,6 @@ LUA_CJSON_SITE = $(call github,openresty,lua-cjson,$(LUA_CJSON_VERSION))
 
 # the newest rockspec the sources bring along
 LUA_CJSON_ROCKSPEC = lua-cjson-2.1.0.17-1.rockspec
-LUA_CJSON_SUBDIR = .
 
 define LUA_CJSON_TARGET_CLEANUP
 	$(TARGET_RM) $(TARGET_libdir)/luarocks
