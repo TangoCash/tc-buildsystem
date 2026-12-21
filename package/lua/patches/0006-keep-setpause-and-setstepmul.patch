@@ -1,0 +1,22 @@
+diff --git a/src/lbaselib.c b/src/lbaselib.c
+index 3962ea5..3166f3a 100644
+--- a/src/lbaselib.c
++++ b/src/lbaselib.c
+@@ -205,7 +205,16 @@ static int luaB_collectgarbage (lua_State *L) {
+   static const char optsnum[] = {LUA_GCSTOP, LUA_GCRESTART, LUA_GCCOLLECT,
+     LUA_GCCOUNT, LUA_GCSTEP, LUA_GCISRUNNING, LUA_GCGEN, LUA_GCINC,
+     LUA_GCPARAM};
+-  int o = optsnum[luaL_checkoption(L, 1, "collect", opts)];
++  int o;
++  /* the names Lua 5.2 to 5.4 have for two of the parameters */
++  const char *name = luaL_optstring(L, 1, "collect");
++  if (strcmp(name, "setpause") == 0 || strcmp(name, "setstepmul") == 0) {
++    int param = (name[3] == 'p') ? LUA_GCPPAUSE : LUA_GCPSTEPMUL;
++    int value = (int)luaL_optinteger(L, 2, 0);
++    lua_pushinteger(L, lua_gc(L, LUA_GCPARAM, param, value));
++    return 1;
++  }
++  o = optsnum[luaL_checkoption(L, 1, "collect", opts)];
+   switch (o) {
+     case LUA_GCCOUNT: {
+       int k = lua_gc(L, o);

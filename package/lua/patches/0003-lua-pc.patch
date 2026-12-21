@@ -1,8 +1,8 @@
 diff --git a/Makefile b/Makefile
-index b2a62cf..c199335 100644
+index 18cb588..a3292d2 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -108,8 +108,16 @@ echo:
+@@ -99,8 +99,16 @@ echo:
  pc:
  	@echo "version=$R"
  	@echo "prefix=$(INSTALL_TOP)"
@@ -17,5 +17,5 @@ index b2a62cf..c199335 100644
 +	@echo "Libs: -L\$${libdir} -llua -lm -ldl"
 +	@echo "Cflags: -I\$${includedir}"
  
- # list targets that do not create files (but not all makes understand .PHONY)
- .PHONY: all $(PLATS) clean test install local none dummy echo pecho lecho
+ # Targets that do not create files (not all makes understand .PHONY).
+ .PHONY: all $(PLATS) help test clean install uninstall local dummy echo pc

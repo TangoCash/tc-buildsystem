@@ -4,19 +4,26 @@
 #
 ################################################################################
 
-LUA_ABIVERSION = 5.2
-LUA_VERSION = 5.2.4
+LUA_ABIVERSION = 5.5
+LUA_VERSION = 5.5.1
 LUA_DIR = lua-$(LUA_VERSION)
 LUA_SOURCE = lua-$(LUA_VERSION).tar.gz
 LUA_SITE = https://www.lua.org/ftp
 
-LUA_DEPENDENCIES = ncurses
-
 LUA_MAKE_ARGS = \
 	linux
 
+# Since Lua 5.3 a float with a fraction is an error where an integer is asked
+# for. F2Ifloor rounds it down instead, so that a script may still hand on
+# (width - dx) / 2 as a position.
+LUA_MYCFLAGS = \
+	-std=gnu99 \
+	-DLUA_COMPAT_MATHLIB \
+	-DLUA_FLOORN2I=F2Ifloor
+
 LUA_MAKE_OPTS = \
 	PKG_VERSION=$(LUA_VERSION) \
+	MYCFLAGS="$(LUA_MYCFLAGS)" \
 	$(TARGET_CONFIGURE_ENVIRONMENT) \
 	AR="$(TARGET_AR) rcu" \
 	LDFLAGS="$(TARGET_LDFLAGS)"
@@ -41,8 +48,7 @@ lua: | $(TARGET_DIR)
 
 # -----------------------------------------------------------------------------
 
-HOST_LUA_PATCH  = 0001-fix-LUA_ROOT.patch
-HOST_LUA_PATCH += 0002-remove-readline.patch
+HOST_LUA_PATCH = 0001-fix-LUA_ROOT.patch
 
 HOST_LUA_MAKE_ARGS = \
 	linux

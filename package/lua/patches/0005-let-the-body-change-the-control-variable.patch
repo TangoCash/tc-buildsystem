@@ -1,0 +1,62 @@
+diff --git a/src/lparser.c b/src/lparser.c
+index 3c26a4f..bf4a7ee 100644
+--- a/src/lparser.c
++++ b/src/lparser.c
+@@ -1659,7 +1659,8 @@ static void fixforjump (FuncState *fs, int pc, int dest, int back) {
+ /*
+ ** Generate code for a 'for' loop.
+ */
+-static void forbody (LexState *ls, int base, int line, int nvars, int isgen) {
++static void forbody (LexState *ls, TString *varname, int base, int line,
++                     int nvars, int isgen) {
+   /* forbody -> DO block */
+   static const OpCode forprep[2] = {OP_FORPREP, OP_TFORPREP};
+   static const OpCode forloop[2] = {OP_FORLOOP, OP_TFORLOOP};
+@@ -1672,6 +1673,11 @@ static void forbody (LexState *ls, int base, int line, int nvars, int isgen) {
+   enterblock(fs, &bl, 0);  /* scope for declared variables */
+   adjustlocalvars(ls, nvars);
+   luaK_reserveregs(fs, nvars);
++  /* the body gets a copy of the control variable, which it may change */
++  new_localvar(ls, varname);
++  luaK_codeABC(fs, OP_MOVE, fs->freereg, base + 2 + isgen, 0);
++  luaK_reserveregs(fs, 1);
++  adjustlocalvars(ls, 1);
+   block(ls);
+   leaveblock(fs);  /* end of scope for declared variables */
+   fixforjump(fs, prep, luaK_getlabel(fs), 0);
+@@ -1691,7 +1697,7 @@ static void fornum (LexState *ls, TString *varname, int line) {
+   int base = fs->freereg;
+   new_localvarliteral(ls, "(for state)");
+   new_localvarliteral(ls, "(for state)");
+-  new_varkind(ls, varname, RDKCONST);  /* control variable */
++  new_localvarliteral(ls, "(for state)");  /* control variable */
+   checknext(ls, '=');
+   exp1(ls);  /* initial value */
+   checknext(ls, ',');
+@@ -1703,7 +1709,7 @@ static void fornum (LexState *ls, TString *varname, int line) {
+     luaK_reserveregs(fs, 1);
+   }
+   adjustlocalvars(ls, 2);  /* start scope for internal variables */
+-  forbody(ls, base, line, 1, 0);
++  forbody(ls, varname, base, line, 1, 0);
+ }
+ 
+ 
+@@ -1718,7 +1724,7 @@ static void forlist (LexState *ls, TString *indexname) {
+   new_localvarliteral(ls, "(for state)");  /* iterator function */
+   new_localvarliteral(ls, "(for state)");  /* state */
+   new_localvarliteral(ls, "(for state)");  /* closing var. (after swap) */
+-  new_varkind(ls, indexname, RDKCONST);  /* control variable */
++  new_localvarliteral(ls, "(for state)");  /* control variable */
+   /* other declared variables */
+   while (testnext(ls, ',')) {
+     new_localvar(ls, str_checkname(ls));
+@@ -1730,7 +1736,7 @@ static void forlist (LexState *ls, TString *indexname) {
+   adjustlocalvars(ls, 3);  /* start scope for internal variables */
+   marktobeclosed(fs);  /* last internal var. must be closed */
+   luaK_checkstack(fs, 2);  /* extra space to call iterator */
+-  forbody(ls, base, line, nvars - 3, 1);
++  forbody(ls, indexname, base, line, nvars - 3, 1);
+ }
+ 
+ 

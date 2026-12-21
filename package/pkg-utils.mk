@@ -267,8 +267,11 @@ ifeq ($(PKG_MODE),LUAROCKS)
   ifndef $(PKG)_ROCKSPEC
     $$(error $(PKG_PARENT)_ROCKSPEC must be set)
   endif
-  ifndef $(PKG)_SUBDIR
-    $$(error $(PKG_PARENT)_SUBDIR must be set)
+  # a rock unpacks its sources into a folder of their own
+  ifeq ($(suffix $($(PKG)_SOURCE)),.rock)
+    ifndef $(PKG)_SUBDIR
+      $$(error $(PKG_PARENT)_SUBDIR must be set)
+    endif
   endif
 endif
 

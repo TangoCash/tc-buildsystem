@@ -1,0 +1,14 @@
+--- a/lua_cjson.c
++++ b/lua_cjson.c
+@@ -1594,7 +1594,11 @@
+             json_set_token_error(token, json, "invalid number");
+             return;
+         }
++#if LUA_VERSION_NUM >= 503
++    } else if (tmpval > LUA_MAXINTEGER || tmpval < LUA_MININTEGER) {
++#else
+     } else if (tmpval > PTRDIFF_MAX || tmpval < PTRDIFF_MIN) {
++#endif
+         /* Typical Lua builds typedef ptrdiff_t to lua_Integer. If tmpval is
+          * outside the range of that type, we need to use T_NUMBER to avoid
+          * truncation.

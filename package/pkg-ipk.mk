@@ -24,7 +24,7 @@
 #                          instead of those from the list
 #   <PKG>_IPK_DLOPEN       sonames the files open with dlopen(): dealt with
 #                          like those in NEEDED
-#   <PKG>_IPK_DEPENDS      further Depends
+#   <PKG>_IPK_DEPENDENCIES further Dependencies
 #   <PKG>_IPK_DESCRIPTION  a line for the package manager, the package name
 #                          by default; a git commit as version is added
 #   <PKG>_IPK_SECTION      the Section, optional by default; neutrino's
@@ -171,7 +171,7 @@ define ipk-package # (pkg)
 		echo "Maintainer: $(MAINTAINER)"; \
 		echo "Installed-Size: $$(du -sk $(IPK_BUILD_DIR)/$(1)/data | cut -f1)"; \
 		depends=$$({ cat $(IPK_BUILD_DIR)/$(1)/depends; \
-			for d in $(subst $(comma),$(space),$($(call UPPERCASE,$(1))_IPK_DEPENDS)); do echo $$d; done; } \
+			for d in $(subst $(comma),$(space),$($(call UPPERCASE,$(1))_IPK_DEPENDENCIES)); do echo $$d; done; } \
 			| paste -sd, - | sed 's/,/, /g'); \
 		if [ -n "$$depends" ]; then echo "Depends: $$depends"; fi; \
 		provides=$$($(SUPPORT_DIR)/scripts/elf-deps.sh provides $(TARGET_READELF) \

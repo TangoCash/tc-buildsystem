@@ -144,7 +144,7 @@ RETROARCH_TARGET_FINALIZE_HOOKS += RETROARCH_INSTALL_FILES
 # links to the box's driver, set up by the postinst where the image lacks
 # them (files/gl-links.sh)
 RETROARCH_IPK_GROUP = COMMON
-RETROARCH_IPK_DEPENDS = \
+RETROARCH_IPK_DEPENDENCIES = \
 	libretro-core-info \
 	retroarch-joypad-autoconfig \
 	$(RETROLIB_CORES)
