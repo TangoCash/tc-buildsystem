@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TangoCash <eric@loxat.de>
+Date: Mon, 21 Dec 2026 01:20:03 +0100
+Subject: [PATCH] input: use receiver EXIT as back while the menu is open
+
+oe-alliance's 0007-udev-remote-exit-menu-back.patch.
+---
+ input/input_driver.c | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/input/input_driver.c b/input/input_driver.c
+index beba85e1b2..962d66fb3a 100644
+--- a/input/input_driver.c
++++ b/input/input_driver.c
+@@ -6923,6 +6923,34 @@ void input_driver_collect_system_input(input_driver_state_t *input_st,
+    }
+ 
+ #ifdef HAVE_MENU
++#ifdef HAVE_UDEV
++   /* Receiver EXIT opens the menu in-game, but goes back inside it. */
++   if (     menu_is_alive
++         && current_input
++         && current_input->input_state
++         && string_is_equal(current_input->ident, "udev")
++         && input_config_binds[0][RARCH_MENU_TOGGLE].key == RETROK_CLEAR
++         && current_input->input_state(
++               input_st->current_data,
++               joypad,
++               sec_joypad,
++               &joypad_info,
++               (const retro_keybind_set *)input_config_binds,
++               (input_st->flags & INP_FLAG_KB_MAPPING_BLOCKED) ? true : false,
++               0,
++               RETRO_DEVICE_KEYBOARD, 0, RETROK_CLEAR))
++   {
++      unsigned cancel_btn = settings->bools.input_menu_swap_ok_cancel_buttons
++            ? RETRO_DEVICE_ID_JOYPAD_A : RETRO_DEVICE_ID_JOYPAD_B;
++
++      BIT256_CLEAR_PTR(current_bits, RARCH_MENU_TOGGLE);
++      if (display_kb)
++         BIT256_SET_PTR(current_bits, RETRO_DEVICE_ID_JOYPAD_SELECT);
++      else
++         BIT256_SET_PTR(current_bits, cancel_btn);
++   }
++#endif /* HAVE_UDEV */
++
+    if (menu_input_active)
+    {
+       /* Gather keyboard input, if enabled

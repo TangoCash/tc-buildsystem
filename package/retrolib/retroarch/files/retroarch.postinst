@@ -1,0 +1,11 @@
+#!/bin/sh
+# the GL driver under the names RetroArch links, where a Broadcom image lacks
+# them (as files/gl-links.sh does for the update)
+for l in libEGL.so.1 libGLESv2.so.2; do
+	if [ ! -e $IPKG_INSTROOT/usr/lib/$l ] && [ -e $IPKG_INSTROOT/usr/lib/libv3ddriver.so ]; then
+		ln -sf libv3ddriver.so $IPKG_INSTROOT/usr/lib/$l
+	fi
+done
+# neutrino lists the plugin; it may not run (e.g. 'opkg -o')
+wget -q -O /dev/null http://localhost/control/reloadplugins || true
+exit 0

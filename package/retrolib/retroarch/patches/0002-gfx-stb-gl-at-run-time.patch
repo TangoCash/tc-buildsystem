@@ -1,0 +1,299 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TangoCash <eric@loxat.de>
+Date: Mon, 21 Dec 2026 01:30:46 +0100
+Subject: [PATCH] gfx: open the set-top box GL driver at run time
+
+libEGL.so.1 and libGLESv2.so.2, links to a driver whose own soname differs
+per box family, opened when the program starts (as libepoxy does); each
+EGL 1.5 and GLES 2.0 function a stub jumping through the pointer from
+there, so RetroArch links no GL driver (HAVE_STB_CTX).
+---
+ gfx/drivers_context/mali_fbdev_ctx.c |   1 +
+ gfx/drivers_context/stb_gl.c         | 268 +++++++++++++++++++++++++++
+ 2 files changed, 269 insertions(+)
+ create mode 100644 gfx/drivers_context/stb_gl.c
+
+diff --git a/gfx/drivers_context/mali_fbdev_ctx.c b/gfx/drivers_context/mali_fbdev_ctx.c
+index e6cf2f2c7e..ac992400d1 100644
+--- a/gfx/drivers_context/mali_fbdev_ctx.c
++++ b/gfx/drivers_context/mali_fbdev_ctx.c
+@@ -439,4 +439,5 @@ const gfx_ctx_driver_t gfx_ctx_mali_fbdev = {
+ 
+ #ifdef HAVE_STB_CTX
+ #include "stb_ctx.c"
++#include "stb_gl.c"
+ #endif
+diff --git a/gfx/drivers_context/stb_gl.c b/gfx/drivers_context/stb_gl.c
+new file mode 100644
+index 0000000000..f920bb2127
+--- /dev/null
++++ b/gfx/drivers_context/stb_gl.c
+@@ -0,0 +1,268 @@
++/*  RetroArch - A frontend for libretro.
++ *
++ *  RetroArch is free software: you can redistribute it and/or modify it under the terms
++ *  of the GNU General Public License as published by the Free Software Found-
++ *  ation, either version 3 of the License, or (at your option) any later version.
++ *
++ *  RetroArch is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
++ *  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
++ *  PURPOSE.  See the GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License along with RetroArch.
++ *  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++/* Set-top boxes: the GL driver opened at run time, as libepoxy does.
++ *
++ * Every box has its driver under libEGL.so.1 and libGLESv2.so.2, links to a
++ * library whose own name differs per box family (libv3ddriver.so,
++ * libv3ddriver.so.2, libMali.so). RetroArch links none of them: each EGL 1.5
++ * and GLES 2.0 function is a stub here that jumps through a pointer, filled
++ * when the program starts from those two libraries (dlopen, RTLD_GLOBAL, so
++ * the native platform libraries of stb_ctx.c find the driver's symbols).
++ * The stubs are ARM code: a jump without touching the arguments, in
++ * registers and on the stack alike. Extensions come through
++ * eglGetProcAddress as before. Included by mali_fbdev_ctx.c with
++ * HAVE_STB_CTX. */
++
++#include <dlfcn.h>
++#include <stdio.h>
++
++#define STB_GL_EGL(X) \
++   X(eglBindAPI) \
++   X(eglBindTexImage) \
++   X(eglChooseConfig) \
++   X(eglClientWaitSync) \
++   X(eglCopyBuffers) \
++   X(eglCreateContext) \
++   X(eglCreateImage) \
++   X(eglCreatePbufferFromClientBuffer) \
++   X(eglCreatePbufferSurface) \
++   X(eglCreatePixmapSurface) \
++   X(eglCreatePlatformPixmapSurface) \
++   X(eglCreatePlatformWindowSurface) \
++   X(eglCreateSync) \
++   X(eglCreateWindowSurface) \
++   X(eglDestroyContext) \
++   X(eglDestroyImage) \
++   X(eglDestroySurface) \
++   X(eglDestroySync) \
++   X(eglGetConfigAttrib) \
++   X(eglGetConfigs) \
++   X(eglGetCurrentContext) \
++   X(eglGetCurrentDisplay) \
++   X(eglGetCurrentSurface) \
++   X(eglGetDisplay) \
++   X(eglGetError) \
++   X(eglGetPlatformDisplay) \
++   X(eglGetProcAddress) \
++   X(eglGetSyncAttrib) \
++   X(eglInitialize) \
++   X(eglMakeCurrent) \
++   X(eglQueryAPI) \
++   X(eglQueryContext) \
++   X(eglQueryString) \
++   X(eglQuerySurface) \
++   X(eglReleaseTexImage) \
++   X(eglReleaseThread) \
++   X(eglSurfaceAttrib) \
++   X(eglSwapBuffers) \
++   X(eglSwapInterval) \
++   X(eglTerminate) \
++   X(eglWaitClient) \
++   X(eglWaitGL) \
++   X(eglWaitNative) \
++   X(eglWaitSync)
++
++#define STB_GL_GLES2(X) \
++   X(glActiveTexture) \
++   X(glAttachShader) \
++   X(glBindAttribLocation) \
++   X(glBindBuffer) \
++   X(glBindFramebuffer) \
++   X(glBindRenderbuffer) \
++   X(glBindTexture) \
++   X(glBlendColor) \
++   X(glBlendEquation) \
++   X(glBlendEquationSeparate) \
++   X(glBlendFunc) \
++   X(glBlendFuncSeparate) \
++   X(glBufferData) \
++   X(glBufferSubData) \
++   X(glCheckFramebufferStatus) \
++   X(glClear) \
++   X(glClearColor) \
++   X(glClearDepthf) \
++   X(glClearStencil) \
++   X(glColorMask) \
++   X(glCompileShader) \
++   X(glCompressedTexImage2D) \
++   X(glCompressedTexSubImage2D) \
++   X(glCopyTexImage2D) \
++   X(glCopyTexSubImage2D) \
++   X(glCreateProgram) \
++   X(glCreateShader) \
++   X(glCullFace) \
++   X(glDeleteBuffers) \
++   X(glDeleteFramebuffers) \
++   X(glDeleteProgram) \
++   X(glDeleteRenderbuffers) \
++   X(glDeleteShader) \
++   X(glDeleteTextures) \
++   X(glDepthFunc) \
++   X(glDepthMask) \
++   X(glDepthRangef) \
++   X(glDetachShader) \
++   X(glDisable) \
++   X(glDisableVertexAttribArray) \
++   X(glDrawArrays) \
++   X(glDrawElements) \
++   X(glEnable) \
++   X(glEnableVertexAttribArray) \
++   X(glFinish) \
++   X(glFlush) \
++   X(glFramebufferRenderbuffer) \
++   X(glFramebufferTexture2D) \
++   X(glFrontFace) \
++   X(glGenBuffers) \
++   X(glGenerateMipmap) \
++   X(glGenFramebuffers) \
++   X(glGenRenderbuffers) \
++   X(glGenTextures) \
++   X(glGetActiveAttrib) \
++   X(glGetActiveUniform) \
++   X(glGetAttachedShaders) \
++   X(glGetAttribLocation) \
++   X(glGetBooleanv) \
++   X(glGetBufferParameteriv) \
++   X(glGetError) \
++   X(glGetFloatv) \
++   X(glGetFramebufferAttachmentParameteriv) \
++   X(glGetIntegerv) \
++   X(glGetProgramInfoLog) \
++   X(glGetProgramiv) \
++   X(glGetRenderbufferParameteriv) \
++   X(glGetShaderInfoLog) \
++   X(glGetShaderiv) \
++   X(glGetShaderPrecisionFormat) \
++   X(glGetShaderSource) \
++   X(glGetString) \
++   X(glGetTexParameterfv) \
++   X(glGetTexParameteriv) \
++   X(glGetUniformfv) \
++   X(glGetUniformiv) \
++   X(glGetUniformLocation) \
++   X(glGetVertexAttribfv) \
++   X(glGetVertexAttribiv) \
++   X(glGetVertexAttribPointerv) \
++   X(glHint) \
++   X(glIsBuffer) \
++   X(glIsEnabled) \
++   X(glIsFramebuffer) \
++   X(glIsProgram) \
++   X(glIsRenderbuffer) \
++   X(glIsShader) \
++   X(glIsTexture) \
++   X(glLineWidth) \
++   X(glLinkProgram) \
++   X(glPixelStorei) \
++   X(glPolygonOffset) \
++   X(glReadPixels) \
++   X(glReleaseShaderCompiler) \
++   X(glRenderbufferStorage) \
++   X(glSampleCoverage) \
++   X(glScissor) \
++   X(glShaderBinary) \
++   X(glShaderSource) \
++   X(glStencilFunc) \
++   X(glStencilFuncSeparate) \
++   X(glStencilMask) \
++   X(glStencilMaskSeparate) \
++   X(glStencilOp) \
++   X(glStencilOpSeparate) \
++   X(glTexImage2D) \
++   X(glTexParameterf) \
++   X(glTexParameterfv) \
++   X(glTexParameteri) \
++   X(glTexParameteriv) \
++   X(glTexSubImage2D) \
++   X(glUniform1f) \
++   X(glUniform1fv) \
++   X(glUniform1i) \
++   X(glUniform1iv) \
++   X(glUniform2f) \
++   X(glUniform2fv) \
++   X(glUniform2i) \
++   X(glUniform2iv) \
++   X(glUniform3f) \
++   X(glUniform3fv) \
++   X(glUniform3i) \
++   X(glUniform3iv) \
++   X(glUniform4f) \
++   X(glUniform4fv) \
++   X(glUniform4i) \
++   X(glUniform4iv) \
++   X(glUniformMatrix2fv) \
++   X(glUniformMatrix3fv) \
++   X(glUniformMatrix4fv) \
++   X(glUseProgram) \
++   X(glValidateProgram) \
++   X(glVertexAttrib1f) \
++   X(glVertexAttrib1fv) \
++   X(glVertexAttrib2f) \
++   X(glVertexAttrib2fv) \
++   X(glVertexAttrib3f) \
++   X(glVertexAttrib3fv) \
++   X(glVertexAttrib4f) \
++   X(glVertexAttrib4fv) \
++   X(glVertexAttribPointer) \
++   X(glViewport)
++
++/* the instruction set the compiler goes on with after a stub */
++#ifdef __thumb__
++#define STB_GL_MODE ".thumb\n"
++#else
++#define STB_GL_MODE ".arm\n"
++#endif
++
++/* name: load the function's address from stb_gl_<name> (pc-relative, so in
++ * a position independent executable too) and jump there */
++#define STB_GL_STUB(name) \
++   __attribute__((visibility("hidden"))) void *stb_gl_##name; \
++   __asm__( \
++      ".text\n" \
++      ".arm\n" \
++      ".align 2\n" \
++      ".globl " #name "\n" \
++      ".type " #name ", %function\n" \
++      #name ":\n" \
++      "   ldr ip, 1f\n" \
++      "0: add ip, pc, ip\n" \
++      "   ldr pc, [ip]\n" \
++      "1: .word stb_gl_" #name " - (0b + 8)\n" \
++      ".size " #name ", . - " #name "\n" \
++      STB_GL_MODE);
++
++STB_GL_EGL(STB_GL_STUB)
++STB_GL_GLES2(STB_GL_STUB)
++
++static void stb_gl_resolve(void *lib, const char *name, void **ptr)
++{
++   if (lib)
++      *ptr = dlsym(lib, name);
++}
++
++#define STB_GL_RESOLVE_EGL(name)   stb_gl_resolve(egl, #name, &stb_gl_##name);
++#define STB_GL_RESOLVE_GLES2(name) stb_gl_resolve(gles, #name, &stb_gl_##name);
++
++/* before main(): RetroArch may call EGL as soon as it starts its video */
++__attribute__((constructor)) static void stb_gl_open(void)
++{
++   void *egl  = dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL);
++   void *gles = dlopen("libGLESv2.so.2", RTLD_NOW | RTLD_GLOBAL);
++
++   if (!egl || !gles)
++      fprintf(stderr, "[STB] no GL driver: %s\n", dlerror());
++   STB_GL_EGL(STB_GL_RESOLVE_EGL)
++   STB_GL_GLES2(STB_GL_RESOLVE_GLES2)
++}

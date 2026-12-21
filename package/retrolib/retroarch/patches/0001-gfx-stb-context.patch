@@ -1,0 +1,693 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TangoCash <eric@loxat.de>
+Date: Mon, 21 Dec 2026 01:02:26 +0100
+Subject: [PATCH] gfx: add an EGL/GLES2 context for set-top boxes, platform
+ chosen at run time
+
+NXPL (Broadcom Nexus), V3D (Broadcom with the v3dplatform layer) or the
+fbdev EGL of libMali (HiSilicon), whichever driver library is there; in
+the fbdev_mali slot (--enable-mali_fbdev, HAVE_STB_CTX). After
+oe-alliance's bcm_nxpl_ctx.c, bcm_v3d_ctx.c and
+0001-mali-fbdev-use-hisilicon-native-window.patch.
+---
+ gfx/drivers_context/mali_fbdev_ctx.c |  17 +
+ gfx/drivers_context/stb_ctx.c        | 615 +++++++++++++++++++++++++++
+ 2 files changed, 632 insertions(+)
+ create mode 100644 gfx/drivers_context/stb_ctx.c
+
+diff --git a/gfx/drivers_context/mali_fbdev_ctx.c b/gfx/drivers_context/mali_fbdev_ctx.c
+index 9522007126..e6cf2f2c7e 100644
+--- a/gfx/drivers_context/mali_fbdev_ctx.c
++++ b/gfx/drivers_context/mali_fbdev_ctx.c
+@@ -81,7 +81,13 @@ static int gfx_ctx_mali_fbdev_get_vinfo(void *data)
+       goto error;
+ 
+    /*Workaround to reset yoffset when returned >0 from driver */
++   /* not on set-top boxes: fb0's panning belongs to the box's UI (as
++    * oe-alliance's 0001-mali-fbdev-use-hisilicon-native-window.patch) */
++#ifndef HAVE_STB_CTX
+    if (vinfo.yoffset != 0)
++#else
++   if (0)
++#endif
+    {
+       vinfo.yoffset = 0;
+       if (ioctl(fd, FBIOPUT_VSCREENINFO, &vinfo))
+@@ -151,6 +157,7 @@ static void gfx_ctx_mali_fbdev_clear_screen(void)
+    free(buffer);
+    close(fd);
+ 
++#ifndef HAVE_STB_CTX
+    /* Clear framebuffer and set cursor on again */
+    if (!system(NULL) && !system("which setterm > /dev/null 2>&1"))
+    {
+@@ -160,6 +167,7 @@ static void gfx_ctx_mali_fbdev_clear_screen(void)
+       close(fd);
+       system("setterm -cursor on");
+    }
++#endif
+ }
+ 
+ static void gfx_ctx_mali_fbdev_destroy_really(void)
+@@ -386,7 +394,12 @@ static float gfx_ctx_mali_fbdev_get_refresh_rate(void *data)
+    return mali->refresh_rate;
+ }
+ 
++#ifdef HAVE_STB_CTX
++/* set-top boxes: one of the platforms of stb_ctx.c, which has the entry */
++static const gfx_ctx_driver_t gfx_ctx_mali_fbdev_vendor = {
++#else
+ const gfx_ctx_driver_t gfx_ctx_mali_fbdev = {
++#endif
+    gfx_ctx_mali_fbdev_init,
+    gfx_ctx_mali_fbdev_destroy,
+    gfx_ctx_mali_fbdev_get_api,
+@@ -423,3 +436,7 @@ const gfx_ctx_driver_t gfx_ctx_mali_fbdev = {
+    NULL,
+    NULL
+ };
++
++#ifdef HAVE_STB_CTX
++#include "stb_ctx.c"
++#endif
+diff --git a/gfx/drivers_context/stb_ctx.c b/gfx/drivers_context/stb_ctx.c
+new file mode 100644
+index 0000000000..64a2c99b6c
+--- /dev/null
++++ b/gfx/drivers_context/stb_ctx.c
+@@ -0,0 +1,615 @@
++/*  RetroArch - A frontend for libretro.
++ *
++ *  RetroArch is free software: you can redistribute it and/or modify it under the terms
++ *  of the GNU General Public License as published by the Free Software Found-
++ *  ation, either version 3 of the License, or (at your option) any later version.
++ *
++ *  RetroArch is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
++ *  without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
++ *  PURPOSE.  See the GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License along with RetroArch.
++ *  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++/* EGL/GLES2 context of set-top boxes, the platform chosen at run time.
++ *
++ * The GL drivers of the boxes differ by box family, each with its own native
++ * window: the Broadcom Nexus boxes have NXPL (libnxpl, libnexus), the
++ * Broadcom boxes with the v3dplatform layer (Edision BCM72604) libv3dplatform,
++ * the HiSilicon boxes the fbdev EGL of libMali. None of them is linked: the
++ * first one whose library is there is taken, so one build runs on all boxes
++ * (STB_CTX_PLATFORM=nxpl|v3d|mali overrides). Mali uses the fbdev context of
++ * mali_fbdev_ctx.c, which includes this file in place of its own driver
++ * entry; NXPL and V3D are here, after oe-alliance's bcm_nxpl_ctx.c and
++ * bcm_v3d_ctx.c (meta-oe/recipes-emulators/retroarch) and wpebackend-stb.
++ *
++ * NXPL and V3D: a 1280x720 canvas. NXPL scales it to the display; V3D draws
++ * into fb0 unscaled, so there the canvas is fb0's size. */
++
++#include <dlfcn.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++#include <sys/ioctl.h>
++#include <linux/fb.h>
++
++#define STB_CANVAS_WIDTH  1280
++#define STB_CANVAS_HEIGHT 720
++
++/* the platform of a box */
++typedef struct
++{
++   const char *name;
++   /* whether its driver is on this box; loads what it needs (dlopen) */
++   bool (*probe)(void);
++   const gfx_ctx_driver_t *driver;
++} stb_platform_t;
++
++static void *stb_load(const char *lib)
++{
++   return dlopen(lib, RTLD_NOW | RTLD_GLOBAL);
++}
++
++static void *stb_sym(void *lib, const char *name)
++{
++   void *f = dlsym(lib, name);
++   if (!f)
++      RARCH_ERR("[STB] %s missing in the driver.\n", name);
++   return f;
++}
++
++/* the refresh rate of the video mode, e.g. 1080p50 or 720p (60 Hz) */
++static float stb_refresh_rate(void)
++{
++   char mode[32] = {0};
++   float rate    = 60.0f;
++   FILE *f       = fopen("/proc/stb/video/videomode", "r");
++   if (f)
++   {
++      if (fgets(mode, sizeof(mode), f))
++      {
++         char *p = strpbrk(mode, "pi");
++         if (p && p[1] >= '0' && p[1] <= '9')
++            rate = (float)atof(p + 1);
++      }
++      fclose(f);
++   }
++   return rate;
++}
++
++/* the size of fb0 */
++static bool stb_fb_size(unsigned *width, unsigned *height)
++{
++   struct fb_var_screeninfo vinfo;
++   int fd = open("/dev/fb0", O_RDONLY | O_CLOEXEC);
++   bool ok = fd >= 0 && !ioctl(fd, FBIOGET_VSCREENINFO, &vinfo) && vinfo.xres && vinfo.yres;
++   if (ok)
++   {
++      *width  = vinfo.xres;
++      *height = vinfo.yres;
++   }
++   if (fd >= 0)
++      close(fd);
++   return ok;
++}
++
++/* fb0 at 32 bpp ARGB, cleared: V3D draws into it */
++static void stb_fb_argb32(void)
++{
++   struct fb_var_screeninfo vinfo;
++   int fd = open("/dev/fb0", O_RDWR | O_CLOEXEC);
++   if (fd < 0)
++      return;
++   if (!ioctl(fd, FBIOGET_VSCREENINFO, &vinfo))
++   {
++      vinfo.bits_per_pixel = 32;
++      vinfo.red.length     = vinfo.green.length = vinfo.blue.length = vinfo.transp.length = 8;
++      vinfo.blue.offset    = 0;
++      vinfo.green.offset   = 8;
++      vinfo.red.offset     = 16;
++      vinfo.transp.offset  = 24;
++      vinfo.xoffset        = vinfo.yoffset = 0;
++      if (ioctl(fd, FBIOPUT_VSCREENINFO, &vinfo))
++         RARCH_ERR("[STB] fb0: no 32 bpp ARGB.\n");
++   }
++   close(fd);
++}
++
++/* common EGL part of NXPL and V3D */
++typedef struct
++{
++   egl_ctx_data_t egl;
++   void *window;
++   unsigned width, height;
++} stb_ctx_t;
++
++static bool stb_egl_init(stb_ctx_t *stb, const char *tag)
++{
++   EGLint count, major, minor;
++   const char *stage = "EGL display/config";
++   /* no alpha: the window is opaque, the game covers what lies under it
++    * (the video plane; RetroArch clears to transparent black) */
++   static const EGLint config_attributes[] = {
++      EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
++      EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
++      EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
++      EGL_ALPHA_SIZE, 0, EGL_NONE
++   };
++   static const EGLint context_attributes[] = {
++      EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE
++   };
++
++   stb->egl.use_hw_ctx = true;
++   /* the Broadcom EGL binds only once the native platform is there, so the
++    * API is bound here and not in bind_api (as oe-alliance's contexts) */
++   if (!egl_init_context(&stb->egl, EGL_NONE, EGL_DEFAULT_DISPLAY,
++            &major, &minor, &count, config_attributes, NULL))
++      goto error;
++   stage = "GLES2 API";
++   if (!egl_bind_api(EGL_OPENGL_ES_API))
++      goto error;
++   stage = "GLES2 context";
++   if (!egl_create_context(&stb->egl, context_attributes))
++      goto error;
++   stage = "EGL window surface";
++   if (!egl_create_surface(&stb->egl, stb->window))
++      goto error;
++   RARCH_LOG("[STB] %s: GLES2 window %ux%u.\n", tag, stb->width, stb->height);
++   return true;
++
++error:
++   RARCH_ERR("[STB] %s: failed at %s.\n", tag, stage);
++   egl_report_error();
++   return false;
++}
++
++static enum gfx_ctx_api stb_get_api(void *data)
++{
++   return GFX_CTX_OPENGL_ES_API;
++}
++
++static bool stb_bind_api(void *data, enum gfx_ctx_api api,
++      unsigned major, unsigned minor)
++{
++   /* a probe only: no EGL call before init */
++   return api == GFX_CTX_OPENGL_ES_API && major <= 2;
++}
++
++static void stb_swap_interval(void *data, int interval)
++{
++   stb_ctx_t *stb = (stb_ctx_t *)data;
++   egl_set_swap_interval(&stb->egl, interval);
++}
++
++static bool stb_set_video_mode(void *data, unsigned width, unsigned height,
++      bool fullscreen)
++{
++   return data != NULL;
++}
++
++static void stb_get_video_size(void *data, unsigned *width, unsigned *height)
++{
++   stb_ctx_t *stb = (stb_ctx_t *)data;
++   *width  = stb ? stb->width  : STB_CANVAS_WIDTH;
++   *height = stb ? stb->height : STB_CANVAS_HEIGHT;
++}
++
++static float stb_get_refresh_rate(void *data)
++{
++   return stb_refresh_rate();
++}
++
++static void stb_check_window(void *data, bool *quit, bool *resize,
++      unsigned *width, unsigned *height)
++{
++   *quit   = (bool)frontend_driver_get_signal_handler_state();
++   *resize = false;
++}
++
++static bool stb_has_focus(void *data) { return true; }
++static bool stb_suppress_screensaver(void *data, bool enable) { return false; }
++
++static void stb_swap_buffers(void *data)
++{
++   stb_ctx_t *stb = (stb_ctx_t *)data;
++   egl_swap_buffers(&stb->egl);
++}
++
++static void stb_input_driver(void *data, const char *name,
++      input_driver_t **input, void **input_data)
++{
++   *input      = NULL;
++   *input_data = NULL;
++}
++
++static uint32_t stb_get_flags(void *data)
++{
++   uint32_t flags = 0;
++   BIT32_SET(flags, GFX_CTX_FLAGS_SHADERS_GLSL);
++   return flags;
++}
++
++static void stb_set_flags(void *data, uint32_t flags) { }
++
++static void stb_bind_hw_render(void *data, bool enable)
++{
++   stb_ctx_t *stb = (stb_ctx_t *)data;
++   egl_bind_hw_render(&stb->egl, enable);
++}
++
++/* ---- NXPL (Broadcom Nexus) ---- */
++
++/* the window info of libnxpl, as in our qt5base eglfs_nxpl patch */
++typedef struct
++{
++   int a, b;
++   bool subtract_cd;
++   int c, d;
++   bool subtract_e;
++   int e;
++} nxpl_blend_t;
++
++typedef struct
++{
++   uint32_t width, height, x, y;
++   bool stretch;
++   uint32_t client_id, z_order;
++   nxpl_blend_t color_blend, alpha_blend;
++   uint32_t magic;
++} nxpl_window_info_t;
++
++static void (*nxpl_register_display)(void **, void *);
++static void (*nxpl_default_window)(nxpl_window_info_t *);
++static void *(*nxpl_create_window)(const nxpl_window_info_t *);
++static void (*nxpl_destroy_window)(void *);
++static int (*nexus_authenticated_join)(const void *);
++
++/* the GL driver first: libnxpl takes its BEGL functions from it */
++static bool nxpl_probe(void)
++{
++   void *nexus, *lib;
++   if (     !stb_load("libv3ddriver.so")
++         || !(nexus = stb_load("libnexus.so"))
++         || !(lib   = stb_load("libnxpl.so")))
++      return false;
++   nxpl_register_display    = (void (*)(void **, void *))stb_sym(lib, "NXPL_RegisterNexusDisplayPlatform");
++   nxpl_default_window      = (void (*)(nxpl_window_info_t *))stb_sym(lib, "NXPL_GetDefaultNativeWindowInfoEXT");
++   nxpl_create_window       = (void *(*)(const nxpl_window_info_t *))stb_sym(lib, "NXPL_CreateNativeWindowEXT");
++   nxpl_destroy_window      = (void (*)(void *))stb_sym(lib, "NXPL_DestroyNativeWindow");
++   nexus_authenticated_join = (int (*)(const void *))stb_sym(nexus, "NEXUS_Platform_AuthenticatedJoin");
++   return nxpl_register_display && nxpl_default_window && nxpl_create_window
++      && nxpl_destroy_window && nexus_authenticated_join;
++}
++
++static void nxpl_destroy(void *data)
++{
++   stb_ctx_t *stb = (stb_ctx_t *)data;
++   if (!stb)
++      return;
++   /* EGL lets go of the surface before its window goes */
++   egl_destroy(&stb->egl);
++   if (stb->window)
++      nxpl_destroy_window(stb->window);
++   free(stb);
++}
++
++static void *nxpl_init(void *video_driver)
++{
++   /* joined and registered once per process: the Nexus objects stay until
++    * the process exits (unregistering is unsafe on several Nexus stacks) */
++   static void *platform;
++   nxpl_window_info_t info;
++   uint32_t id;
++   stb_ctx_t *stb = (stb_ctx_t *)calloc(1, sizeof(*stb));
++   if (!stb)
++      return NULL;
++
++   frontend_driver_install_signal_handler();
++   if (!platform)
++   {
++      /* a client of the Nexus server of the box's driver (neutrino's) */
++      int rc = nexus_authenticated_join(NULL);
++      if (rc)
++         RARCH_ERR("[STB] nxpl: NEXUS_Platform_AuthenticatedJoin: %d.\n", rc);
++      nxpl_register_display(&platform, NULL);
++   }
++
++   memset(&info, 0, sizeof(info));
++   nxpl_default_window(&info);
++   info.x       = info.y = 0;
++   info.width   = stb->width  = STB_CANVAS_WIDTH;
++   info.height  = stb->height = STB_CANVAS_HEIGHT;
++   info.stretch = true;
++   /* every window on the display needs a client ID of its own, in this
++    * process or another; the first free one of the small table, which
++    * also puts it above the windows before it */
++   for (id = 0; id < 16 && !stb->window; id++)
++   {
++      info.client_id = info.z_order = id;
++      stb->window    = nxpl_create_window(&info);
++   }
++   if (!stb->window)
++   {
++      RARCH_ERR("[STB] nxpl: no native window (no free client ID).\n");
++      goto error;
++   }
++   if (!stb_egl_init(stb, "nxpl"))
++      goto error;
++   return stb;
++
++error:
++   nxpl_destroy(stb);
++   return NULL;
++}
++
++static const gfx_ctx_driver_t stb_ctx_nxpl = {
++   nxpl_init, nxpl_destroy, stb_get_api, stb_bind_api, stb_swap_interval,
++   stb_set_video_mode, stb_get_video_size, stb_get_refresh_rate,
++   NULL, NULL, NULL, NULL, NULL, NULL,
++   stb_check_window, NULL, stb_has_focus, stb_suppress_screensaver, false,
++   stb_swap_buffers, stb_input_driver, egl_get_proc_address,
++   NULL, NULL, NULL, "stb_nxpl", stb_get_flags, stb_set_flags,
++   stb_bind_hw_render, NULL, NULL
++};
++
++/* ---- V3D (Broadcom with the v3dplatform layer, Edision) ---- */
++
++/* from v3dplatform.h of the driver (edision-libgles) */
++typedef struct
++{
++   uint32_t width, height, x, y;
++   bool stretch;
++   uint32_t client_id, z_order;
++} v3d_window_info_t;
++
++static void (*v3d_register_display)(void **, void *);
++static void *(*v3d_create_window)(const v3d_window_info_t *);
++static void (*v3d_destroy_window)(void *);
++static bool (*v3d_set_visible)(void *, bool);
++
++/* libv3dplatform loads libv3ddriver itself */
++static bool v3d_probe(void)
++{
++   void *lib = stb_load("libv3dplatform.so.2");
++   if (!lib)
++      lib = stb_load("libv3dplatform.so");
++   if (!lib)
++      return false;
++   v3d_register_display = (void (*)(void **, void *))stb_sym(lib, "V3D_RegisterDisplayPlatform");
++   v3d_create_window    = (void *(*)(const v3d_window_info_t *))stb_sym(lib, "V3D_CreateNativeWindow");
++   v3d_destroy_window   = (void (*)(void *))stb_sym(lib, "V3D_DestroyNativeWindow");
++   /* optional: the v2.0 layer has it (oe-alliance shows the window with it) */
++   v3d_set_visible      = (bool (*)(void *, bool))dlsym(lib, "V3D_SetVisible");
++   return v3d_register_display && v3d_create_window && v3d_destroy_window;
++}
++
++static void v3d_destroy(void *data)
++{
++   stb_ctx_t *stb = (stb_ctx_t *)data;
++   if (!stb)
++      return;
++   egl_destroy(&stb->egl);
++   if (stb->window)
++      v3d_destroy_window(stb->window);
++   free(stb);
++}
++
++static void *v3d_init(void *video_driver)
++{
++   static void *platform;
++   v3d_window_info_t info;
++   stb_ctx_t *stb = (stb_ctx_t *)calloc(1, sizeof(*stb));
++   if (!stb)
++      return NULL;
++
++   frontend_driver_install_signal_handler();
++   stb->width  = STB_CANVAS_WIDTH;
++   stb->height = STB_CANVAS_HEIGHT;
++   /* fb0 is the window, unscaled: its size */
++   stb_fb_size(&stb->width, &stb->height);
++   if (!platform)
++   {
++      stb_fb_argb32();
++      v3d_register_display(&platform, EGL_DEFAULT_DISPLAY);
++      if (!platform)
++      {
++         RARCH_ERR("[STB] v3d: display registration failed.\n");
++         goto error;
++      }
++   }
++
++   memset(&info, 0, sizeof(info));
++   info.width  = stb->width;
++   info.height = stb->height;
++   stb->window = v3d_create_window(&info);
++   if (!stb->window)
++   {
++      RARCH_ERR("[STB] v3d: no native window.\n");
++      goto error;
++   }
++   if (!stb_egl_init(stb, "v3d"))
++      goto error;
++   if (v3d_set_visible && !v3d_set_visible(stb->window, true))
++      RARCH_ERR("[STB] v3d: cannot show the window.\n");
++   return stb;
++
++error:
++   v3d_destroy(stb);
++   return NULL;
++}
++
++static const gfx_ctx_driver_t stb_ctx_v3d = {
++   v3d_init, v3d_destroy, stb_get_api, stb_bind_api, stb_swap_interval,
++   stb_set_video_mode, stb_get_video_size, stb_get_refresh_rate,
++   NULL, NULL, NULL, NULL, NULL, NULL,
++   stb_check_window, NULL, stb_has_focus, stb_suppress_screensaver, false,
++   stb_swap_buffers, stb_input_driver, egl_get_proc_address,
++   NULL, NULL, NULL, "stb_v3d", stb_get_flags, stb_set_flags,
++   stb_bind_hw_render, NULL, NULL
++};
++
++/* ---- Mali (HiSilicon): the fbdev context of mali_fbdev_ctx.c ---- */
++
++static bool mali_probe(void)
++{
++   return stb_load("libMali.so") != NULL;
++}
++
++/* ---- the platform of the box ---- */
++
++static const stb_platform_t stb_platforms[] = {
++   { "nxpl", nxpl_probe, &stb_ctx_nxpl },
++   { "v3d",  v3d_probe,  &stb_ctx_v3d },
++   { "mali", mali_probe, &gfx_ctx_mali_fbdev_vendor },
++};
++#define STB_PLATFORMS (sizeof(stb_platforms) / sizeof(stb_platforms[0]))
++
++static const gfx_ctx_driver_t *stb_driver(void)
++{
++   static const gfx_ctx_driver_t *driver;
++   const char *name;
++   unsigned i;
++
++   if (driver)
++      return driver;
++   name = getenv("STB_CTX_PLATFORM");
++   for (i = 0; i < STB_PLATFORMS && !driver; i++)
++   {
++      if (name && *name && strcmp(name, stb_platforms[i].name))
++         continue;
++      if (stb_platforms[i].probe())
++         driver = stb_platforms[i].driver;
++      else if (name && *name)
++         RARCH_ERR("[STB] platform %s asked for, its driver is missing.\n", name);
++   }
++   if (!driver)
++   {
++      RARCH_ERR("[STB] no driver of a known platform found, trying nxpl.\n");
++      driver = &stb_ctx_nxpl;
++   }
++   RARCH_LOG("[STB] platform: %s.\n", driver->ident);
++   return driver;
++}
++
++/* the entry RetroArch knows: everything passed on to the platform's */
++static void *stb_dispatch_init(void *video_driver)
++{
++   return stb_driver()->init(video_driver);
++}
++
++static void stb_dispatch_destroy(void *data)
++{
++   stb_driver()->destroy(data);
++}
++
++static enum gfx_ctx_api stb_dispatch_get_api(void *data)
++{
++   return stb_driver()->get_api(data);
++}
++
++static bool stb_dispatch_bind_api(void *video_driver, enum gfx_ctx_api api,
++      unsigned major, unsigned minor)
++{
++   return stb_driver()->bind_api(video_driver, api, major, minor);
++}
++
++static void stb_dispatch_swap_interval(void *data, int interval)
++{
++   stb_driver()->swap_interval(data, interval);
++}
++
++static bool stb_dispatch_set_video_mode(void *data, unsigned width,
++      unsigned height, bool fullscreen)
++{
++   return stb_driver()->set_video_mode(data, width, height, fullscreen);
++}
++
++static void stb_dispatch_get_video_size(void *data, unsigned *width,
++      unsigned *height)
++{
++   stb_driver()->get_video_size(data, width, height);
++}
++
++static float stb_dispatch_get_refresh_rate(void *data)
++{
++   return stb_driver()->get_refresh_rate(data);
++}
++
++static void stb_dispatch_check_window(void *data, bool *quit, bool *resize,
++      unsigned *width, unsigned *height)
++{
++   stb_driver()->check_window(data, quit, resize, width, height);
++}
++
++static bool stb_dispatch_has_focus(void *data)
++{
++   return stb_driver()->has_focus(data);
++}
++
++static bool stb_dispatch_suppress_screensaver(void *data, bool enable)
++{
++   return stb_driver()->suppress_screensaver(data, enable);
++}
++
++static void stb_dispatch_swap_buffers(void *data)
++{
++   stb_driver()->swap_buffers(data);
++}
++
++static void stb_dispatch_input_driver(void *data, const char *name,
++      input_driver_t **input, void **input_data)
++{
++   stb_driver()->input_driver(data, name, input, input_data);
++}
++
++static uint32_t stb_dispatch_get_flags(void *data)
++{
++   return stb_driver()->get_flags(data);
++}
++
++static void stb_dispatch_set_flags(void *data, uint32_t flags)
++{
++   stb_driver()->set_flags(data, flags);
++}
++
++static void stb_dispatch_bind_hw_render(void *data, bool enable)
++{
++   stb_driver()->bind_hw_render(data, enable);
++}
++
++const gfx_ctx_driver_t gfx_ctx_mali_fbdev = {
++   stb_dispatch_init,
++   stb_dispatch_destroy,
++   stb_dispatch_get_api,
++   stb_dispatch_bind_api,
++   stb_dispatch_swap_interval,
++   stb_dispatch_set_video_mode,
++   stb_dispatch_get_video_size,
++   stb_dispatch_get_refresh_rate,
++   NULL, /* get_video_output_size */
++   NULL, /* get_video_output_prev */
++   NULL, /* get_video_output_next */
++   NULL, /* get_metrics */
++   NULL, /* translate_aspect */
++   NULL, /* update_window_title */
++   stb_dispatch_check_window,
++   NULL, /* set_resize */
++   stb_dispatch_has_focus,
++   stb_dispatch_suppress_screensaver,
++   false, /* has_windowed */
++   stb_dispatch_swap_buffers,
++   stb_dispatch_input_driver,
++   egl_get_proc_address,
++   NULL, /* image_buffer_init */
++   NULL, /* image_buffer_write */
++   NULL, /* show_mouse */
++   "stb",
++   stb_dispatch_get_flags,
++   stb_dispatch_set_flags,
++   stb_dispatch_bind_hw_render,
++   NULL, /* get_context_data */
++   NULL  /* make_current */
++};

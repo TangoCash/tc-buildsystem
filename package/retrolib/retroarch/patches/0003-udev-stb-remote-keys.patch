@@ -1,0 +1,60 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: TangoCash <eric@loxat.de>
+Date: Mon, 21 Dec 2026 01:02:26 +0100
+Subject: [PATCH] input/udev: map set-top box remote keys to RetroPad and
+ hotkeys
+
+As oe-alliance's 0002-hisi-map-receiver-keys-to-retropad.patch and
+0003-hisi-route-volume-keys-to-hotkeys.patch, in input_unify_ev_key_code
+(one RETROK_* code per keysym in rarch_key_map_linux); MENU is escape.
+---
+ input/drivers/udev_input.c | 36 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/input/drivers/udev_input.c b/input/drivers/udev_input.c
+index e12b536b0a..227cc6e228 100644
+--- a/input/drivers/udev_input.c
++++ b/input/drivers/udev_input.c
+@@ -598,6 +598,42 @@ static unsigned input_unify_ev_key_code(unsigned code)
+          return KEY_BACKSPACE;
+       case KEY_EXIT:
+          return KEY_CLEAR;
++#ifdef HAVE_STB_CTX
++      /* set-top box remotes, as oe-alliance's
++       * 0002-hisi-map-receiver-keys-to-retropad.patch and
++       * 0003-hisi-route-volume-keys-to-hotkeys.patch, here and not in
++       * rarch_key_map_linux (one RETROK_* code for one keysym only):
++       * the colour keys and < > the RetroPad of player one in RetroArch's
++       * default keyboard binds (red A, yellow B, blue X, green Y, as the
++       * SNES colours; < L, > R), volume, mute and play/pause its hotkeys,
++       * MENU quits (escape, pressed twice) */
++      case KEY_RED:
++         return KEY_X;
++      case KEY_YELLOW:
++         return KEY_Z;
++      case KEY_BLUE:
++         return KEY_S;
++      case KEY_GREEN:
++         return KEY_A;
++      case KEY_PREVIOUS:
++      case KEY_REWIND:
++         return KEY_Q;
++      case KEY_NEXT:
++      case KEY_FASTFORWARD:
++         return KEY_W;
++      case KEY_VOLUMEUP:
++         return KEY_KPPLUS;
++      case KEY_VOLUMEDOWN:
++         return KEY_KPMINUS;
++      case KEY_MUTE:
++         return KEY_F9;
++      case KEY_PLAYPAUSE:
++      case KEY_PLAY:
++      case KEY_PAUSE:
++         return KEY_P;
++      case KEY_MENU:
++         return KEY_ESC;
++#endif
+       default:
+          break;
+    }

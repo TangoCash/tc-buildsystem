@@ -1,0 +1,6 @@
+type=1
+name=RetroArch
+desc=Spiele mit RetroArch (libretro)
+name.english=RetroArch
+desc.english=Games with RetroArch (libretro)
+menu_return=repaint
