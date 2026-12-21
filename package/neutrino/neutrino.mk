@@ -127,7 +127,9 @@ else
   ifeq ($(BOXTYPE),mipsbox)
     #NEUTRINO_CONF_OPTS += --disable-mips-acc
   endif
-  #NEUTRINO_CONF_OPTS += --enable-dynamicdemux
+  # recordings, streams, PiP and the EPG scan take demuxes from a pool,
+  # demux 0 stays live TV's (src/zapit/femanager.cpp)
+  NEUTRINO_CONF_OPTS += --enable-dynamicdemux
 
 endif
 
