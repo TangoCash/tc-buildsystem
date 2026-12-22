@@ -32,7 +32,7 @@ host-tools: $(BUILD_DIR) $(HOST_DIR) $(HOST_DIR_GIT) $(HOST_DEPS_DIR) \
 	host-e2fsprogs \
 	host-fakeroot \
 	host-qrencode \
-	host-lua \
+	host-luainterpreter \
 	host-luarocks \
 	host-ccache
 

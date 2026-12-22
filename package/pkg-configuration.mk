@@ -25,6 +25,13 @@ else
   BS_PACKAGE_LIBXCRYPT = y
 endif
 
+# lua interpreter for neutrino, its plugins and all lua modules: lua or luajit
+# (see package/luainterpreter)
+BS_PACKAGE_LUAINTERPRETER ?= lua
+ifeq ($(filter $(BS_PACKAGE_LUAINTERPRETER),lua luajit),)
+  $(error BS_PACKAGE_LUAINTERPRETER must be lua or luajit, not '$(BS_PACKAGE_LUAINTERPRETER)')
+endif
+
 # ncurses: build wide-character libraries
 BS_PACKAGE_NCURSES_WCHAR ?= y
 

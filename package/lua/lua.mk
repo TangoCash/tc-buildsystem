@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-LUA_ABIVERSION = 5.5
+# LUA_ABIVERSION is in package/luainterpreter/luainterpreter.mk
 LUA_VERSION = 5.5.1
 LUA_DIR = lua-$(LUA_VERSION)
 LUA_SOURCE = lua-$(LUA_VERSION).tar.gz

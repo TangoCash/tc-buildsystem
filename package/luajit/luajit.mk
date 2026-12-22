@@ -57,3 +57,29 @@ LUAJIT_TARGET_FINALIZE_HOOKS += LUAJIT_TARGET_CLEANUP
 
 luajit: | $(TARGET_DIR)
 	$(call generic-package)
+
+# -----------------------------------------------------------------------------
+
+HOST_LUAJIT_MAKE_ARGS = \
+	amalg
+
+HOST_LUAJIT_MAKE_OPTS = \
+	PREFIX="$(HOST_DIR)" \
+	HOST_CC="$(HOSTCC)" \
+	STATIC_CC="$(HOSTCC)" \
+	DYNAMIC_CC="$(HOSTCC) -fPIC" \
+	TARGET_LD="$(HOSTCC)" \
+	XCFLAGS="-DLUAJIT_ENABLE_LUA52COMPAT"
+
+HOST_LUAJIT_MAKE_INSTALL_OPTS = \
+	PREFIX="$(HOST_DIR)" \
+	LDCONFIG=true
+
+# HOST_LUA_BINARY and luarocks look for lua
+define HOST_LUAJIT_INSTALL_SYMLINK
+	ln -fs luajit $(HOST_DIR)/bin/lua
+endef
+HOST_LUAJIT_HOST_FINALIZE_HOOKS += HOST_LUAJIT_INSTALL_SYMLINK
+
+host-luajit: | $(HOST_DIR)
+	$(call host-generic-package)
