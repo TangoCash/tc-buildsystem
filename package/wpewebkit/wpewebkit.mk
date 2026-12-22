@@ -87,19 +87,25 @@ WPEWEBKIT_CONF_OPTS += \
 	-DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,$(TARGET_base_libdir):$(TARGET_libdir)" \
 	-DCMAKE_SHARED_LINKER_FLAGS="-Wl,-rpath-link,$(TARGET_base_libdir):$(TARGET_libdir)"
 
-# ninja jobs: one per core, but at most one per 3 GB of memory (as
-# qt5webengine): the unified sources of WebCore with debug info take 2 GB
-# and more per compiler, one job per core had the OOM killer stop cc1plus;
+# ninja jobs: one per core, but at most one per 2.4 GB of memory: the
+# unified sources of WebCore take up to 4 GB per compiler, 2 GB on average
+# at the peak; one job per core had the OOM killer stop cc1plus;
 # set WPEWEBKIT_NINJA_JOBS in config.local to override
 WPEWEBKIT_NINJA_JOBS ?= $(shell \
 	cpus=$$(nproc); \
-	mem=$$(awk '/^MemTotal:/ { print int($$2 / 3145728) }' /proc/meminfo); \
+	mem=$$(awk '/^MemTotal:/ { print int($$2 / 2516582) }' /proc/meminfo); \
 	[ $$mem -lt 1 ] && mem=1; \
 	[ $$mem -lt $$cpus ] && echo $$mem || echo $$cpus)
 
+# ccache keeps what is compiled with a precompiled header (most of WebKit)
+# only when told so. WebKit's cmake files leave ccache alone here, as the
+# compiler is a link to it already.
+WPEWEBKIT_BUILD_ENV = \
+	CCACHE_SLOPPINESS=pch_defines,time_macros
+
 define WPEWEBKIT_BUILD_CMDS
 	@echo "wpewebkit: building with $(WPEWEBKIT_NINJA_JOBS) ninja jobs"
-	$(TARGET_MAKE_ENV) \
+	$(TARGET_MAKE_ENV) $(WPEWEBKIT_BUILD_ENV) \
 	$(HOST_CMAKE_BINARY) --build $(CMAKE_PKG_BUILD_DIR) -j$(WPEWEBKIT_NINJA_JOBS)
 endef
 
