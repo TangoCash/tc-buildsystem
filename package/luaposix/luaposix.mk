@@ -9,7 +9,7 @@ LUAPOSIX_DIR = luaposix-$(LUAPOSIX_VERSION)
 LUAPOSIX_SOURCE = luaposix-$(LUAPOSIX_VERSION).tar.gz
 LUAPOSIX_SITE = $(call github,luaposix,luaposix,v$(LUAPOSIX_VERSION))
 
-LUAPOSIX_DEPENDENCIES = lua
+LUAPOSIX_DEPENDENCIES = luainterpreter
 
 ifeq ($(BS_PACKAGE_LIBXCRYPT),y)
   LUAPOSIX_DEPENDENCIES += libxcrypt

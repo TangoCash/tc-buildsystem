@@ -11,7 +11,7 @@ LUAROCKS_SITE = https://luarocks.org/releases
 
 # -----------------------------------------------------------------------------
 
-HOST_LUAROCKS_DEPENDENCIES = host-lua
+HOST_LUAROCKS_DEPENDENCIES = host-luainterpreter
 
 HOST_LUAROCKS_CONFIG_DIR = $(HOST_DIR)/etc
 HOST_LUAROCKS_CONFIG_DEFAULT = $(HOST_LUAROCKS_CONFIG_DIR)/luarocks/config-$(LUA_ABIVERSION).lua

@@ -563,14 +563,14 @@ endif
 ifeq ($(PKG_MODE),LUAROCKS)
   $(PKG)_DEPENDENCIES += host-luarocks
   ifeq ($(PKG_DESTINATION),TARGET)
-    $(PKG)_DEPENDENCIES += lua
+    $(PKG)_DEPENDENCIES += luainterpreter
   endif
 endif
 ifeq ($(PKG_MODE),KERNEL_MODULE)
   $(PKG)_DEPENDENCIES += kernel-$(BOXTYPE)
 endif
 ifeq ($(PKG_MODE),LUKE)
-  $(PKG)_DEPENDENCIES += host-lua
+  $(PKG)_DEPENDENCIES += host-luainterpreter
 endif
 ifeq ($(PKG_MODE),WAF)
   $(PKG)_DEPENDENCIES += host-python3

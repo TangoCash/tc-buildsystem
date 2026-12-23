@@ -72,5 +72,8 @@ HOST_E2FSPROGS_CONF_OPTS = \
 	--enable-symlink-install \
 	--with-crond-dir=no
 
+HOST_E2FSPROGS_CONF_ENV = \
+	CFLAGS="$(HOST_CFLAGS) -std=gnu17"
+
 host-e2fsprogs: | $(HOST_DIR)
 	$(call host-autotools-package)

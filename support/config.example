@@ -89,6 +89,12 @@ MAINTAINER = $(shell whoami)
 # turns BS_PACKAGE_NEUTRINO_SOFTCSA off on these boxes
 #BS_PACKAGE_DMXCSA = n
 
+# Lua interpreter for Neutrino, its plugins and all Lua modules
+#  lua    - Lua 5.5 from lua.org
+#  luajit - LuaJIT; faster, but speaks Lua 5.1 with parts of 5.2 only
+# After a change the host-tools and the target must be built anew
+#BS_PACKAGE_LUAINTERPRETER = lua
+
 # opkg feed of the .ipk add-ons (hd5x, hd6x and Vu+ boxes); the image looks
 # in <url>/<abi>/<box model>, <abi> from the toolchain, e.g.
 # gcc16.2.0-glibc2.44; 'make ipk-feed' builds it; empty for no feed

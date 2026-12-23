@@ -145,8 +145,9 @@ NEUTRINO_CONF_OPTS += --enable-giflib
 NEUTRINO_DEPENDENCIES += lcd4linux
 NEUTRINO_CONF_OPTS += --enable-lcd4linux
 
-NEUTRINO_DEPENDENCIES += lua
+NEUTRINO_DEPENDENCIES += luainterpreter
 NEUTRINO_CONF_OPTS += --enable-lua
+NEUTRINO_CONF_OPTS += --with-lua-provider=$(BS_PACKAGE_LUAINTERPRETER)
 
 NEUTRINO_DEPENDENCIES += pugixml
 NEUTRINO_CONF_OPTS += --enable-pugixml
@@ -237,9 +238,6 @@ ifeq ($(BS_PACKAGE_NEUTRINO_FLAVOUR),tuxbox)
   ifeq ($(BOXTYPE),coolstream)
     NEUTRINO_DEPENDENCIES += libbluray
   endif
-
-  # its configure would take luajit over lua, were luajit in the target
-  NEUTRINO_CONF_OPTS += --with-lua-provider=lua
 
 endif
 
