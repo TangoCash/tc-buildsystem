@@ -87,6 +87,10 @@ ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd2 hd5x hd6x vusolo4k vuduo4k vuduo4ks
 	$(MAKE) gdb
   endif
 endif
+# fetches the Widevine CDM at boot
+ifeq ($(BOXTYPE),armbox)
+	$(MAKE) widevine-cdm
+endif
 # see BS_PACKAGE_DMXCSA in package/pkg-configuration.mk
 ifeq ($(NI_DMXCSA),y)
 	$(MAKE) dmxcsa
