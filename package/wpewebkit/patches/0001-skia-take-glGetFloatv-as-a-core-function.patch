@@ -1,0 +1,18 @@
+skia: take glGetFloatv as a core function
+
+Skia needs glGetFloatv (GrGLInterface::validate()), but asks
+eglGetProcAddress() for it. EGL 1.4 drivers may know extensions only there:
+with the Mali-450 driver of the HiSilicon boxes Skia got no GPU context, and
+WebKit painted with the CPU. With the core functions it comes from
+libGLESv2 (libepoxy) as the others.
+
+--- a/Source/ThirdParty/skia/src/gpu/ganesh/gl/GrGLCoreFunctions.h
++++ b/Source/ThirdParty/skia/src/gpu/ganesh/gl/GrGLCoreFunctions.h
+@@ -66,6 +66,7 @@
+     M(glGenerateMipmap) \
+     M(glGetBufferParameteriv) \
+     M(glGetError) \
++    M(glGetFloatv) \
+     M(glGetFramebufferAttachmentParameteriv) \
+     M(glGetIntegerv) \
+     M(glGetProgramInfoLog) \
