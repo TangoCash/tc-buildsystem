@@ -24,6 +24,13 @@ endif
 # pkg-config files for them
 LIBGLES_NXPL_BOXES = hd51 bre2ze4k h7 e4hdultra protek4k vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse
 
+# the eglplatform.h of the Vu+ drivers takes X11 for its native types unless
+# BROADCOM_PLATFORM is set (as edision-libgles); their khrplatform.h sets it,
+# but libepoxy's headers take the place of that one; hd5x: the Khronos headers
+ifeq ($(BOXMODEL),$(filter $(BOXMODEL),vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse))
+  LIBGLES_NXPL_CFLAGS = -DBROADCOM_PLATFORM
+endif
+
 define LIBGLES_NXPL_FILES
 	ln -sf libv3ddriver.so $(TARGET_libdir)/libEGL.so.1
 	ln -sf libv3ddriver.so $(TARGET_libdir)/libGLESv2.so.2
@@ -38,7 +45,7 @@ define LIBGLES_NXPL_FILES
 			'Description: Broadcom v3d $(word 2,$(subst :, ,$(pc))) (nxpl)' \
 			'Version: 1.4' \
 			'Libs: -L$${libdir} -l$(word 2,$(subst :, ,$(pc)))' \
-			'Cflags: -I$${includedir}' \
+			'Cflags: -I$${includedir} $(LIBGLES_NXPL_CFLAGS)' \
 			> $(TARGET_libdir)/pkgconfig/$(word 1,$(subst :, ,$(pc))).pc$(sep))
 endef
 ifeq ($(BOXMODEL),$(filter $(BOXMODEL),$(LIBGLES_NXPL_BOXES)))
