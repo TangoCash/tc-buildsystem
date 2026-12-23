@@ -1,0 +1,153 @@
+#!/bin/sh
+#
+# Puts Google's Widevine CDM where libeplayer3 looks for it
+# (container_drm_cdm.h), if it is not there yet. Google does not allow the
+# CDM in an image, so the box fetches it itself: the last 32-bit ARM build,
+# from the package archive of Raspberry Pi OS.
+#
+# widevine-cdm {start|install|status}: start does it in the background and
+# waits for network and clock, install does it at once.
+# "touch /var/etc/.no-widevine-cdm" keeps start from doing anything.
+
+. /etc/init.d/globals
+
+CDM_VERSION=4.10.2662.3
+CDM_URL="https://archive.raspberrypi.com/debian/pool/main/w/widevine/libwidevinecdm0_${CDM_VERSION}+1_armhf.deb"
+CDM_DEB_SIZE=7465664
+CDM_DEB_MD5=a2246f96fe9c82f0a3599eb299cc586d
+CDM_MEMBER=./opt/WidevineCdm/gmp-widevinecdm/latest/libwidevinecdm.so
+CDM_MD5=9aff9fa1f4d1b97532a6f5c8ef2cc914
+CDM_FIXED_MD5=9ce63bd0b92f8ee7d229c0782a4723fa
+
+CDM_DIR=/var/tuxbox/config/widevine
+CDM_SO=$CDM_DIR/libwidevinecdm.so
+CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+LOCK=/tmp/widevine-cdm.lock
+
+say() {
+	echo "[${BASENAME}] $*"
+	logger -t widevine-cdm "$*" 2>/dev/null
+}
+
+md5_is() {
+	[ "$(md5sum "$1" 2>/dev/null | cut -d' ' -f1)" = "$2" ]
+}
+
+# the offset of data.tar.xz in the .deb, an ar archive (the images have no
+# ar): 8 bytes of magic, then members of a 60 byte header (name in the first
+# 16, size at 48) and the data, padded to an even length
+data_offset() {
+	off=8
+	while [ $off -lt $CDM_DEB_SIZE ]; do
+		hdr=$(dd if="$1" bs=1 skip=$off count=58 2>/dev/null)
+		size=$(echo "$hdr" | cut -c49-58 | tr -cd 0-9)
+		[ -n "$size" ] || return 1
+		case "$hdr" in
+			data.tar.xz*) echo $((off + 60)); return 0 ;;
+		esac
+		off=$((off + 60 + size + size % 2))
+	done
+	return 1
+}
+
+poke() {
+	printf "$3" | dd of="$1" bs=1 seek=$2 conv=notrunc 2>/dev/null
+}
+
+# glibc 2.36 and later refuse the library ("DT_RELR without GLIBC_ABI_DT_RELR
+# dependency"): it has compact relocations, but its linker did not name that
+# version of libc.so.6. The name goes over that of DeinitializeCdmModule,
+# which nobody calls, and the need takes the place of the one for GLIBC_2.28,
+# which only fcntl64 has; fcntl64 becomes unversioned, there is but one. The
+# offsets are those of the file CDM_MD5 stands for.
+#
+# It also asks for libnspr4.so without a single symbol from it, and the images
+# have none: that entry names libm.so.6 now, which it needs anyway.
+fix_needs() {
+	poke "$1" 4703 'GLIBC_ABI_DT_RELR\000'
+	poke "$1" 3364 '\102\016\375\000'
+	poke "$1" 3372 '\143\000\000\000'
+	poke "$1" 3060 '\001\000'
+	poke "$1" 9451484 '\227\007\000\000'
+	md5_is "$1" $CDM_FIXED_MD5
+}
+
+install_cdm() {
+	case "$(uname -m)" in
+		armv7*|armv8*|aarch64) ;;
+		*) say "no CDM for $(uname -m)"; return 2 ;;
+	esac
+	if [ ! -e /lib/ld-linux-armhf.so.3 ]; then
+		say "the CDM needs an armhf system"
+		return 2
+	fi
+
+	tmp=$(mktemp -d /tmp/widevine-cdm.XXXXXX) || return 1
+	rc=1
+	if ! curl -sSf --proto =https --cacert $CA_BUNDLE --connect-timeout 10 --max-time 300 \
+	     -o $tmp/cdm.deb "$CDM_URL" 2>$tmp/err; then
+		say "download failed: $(cat $tmp/err)"
+	elif ! md5_is $tmp/cdm.deb $CDM_DEB_MD5; then
+		say "the download does not match its checksum"
+		rc=2
+	elif ! off=$(data_offset $tmp/cdm.deb); then
+		say "the package cannot be read"
+		rc=2
+	else
+		# unpacked next to its place, so that it appears in one step
+		mkdir -p $CDM_DIR
+		tail -c +$((off + 1)) $tmp/cdm.deb | xz -dc | tar -xO -f - $CDM_MEMBER > $CDM_SO.new
+		if md5_is $CDM_SO.new $CDM_MD5 && fix_needs $CDM_SO.new; then
+			chmod 644 $CDM_SO.new
+			mv $CDM_SO.new $CDM_SO && sync && rc=0
+			say "CDM $CDM_VERSION installed in $CDM_DIR"
+		else
+			rm -f $CDM_SO.new
+			say "unpacking failed (space on $CDM_DIR?)"
+		fi
+	fi
+	rm -rf $tmp
+	return $rc
+}
+
+# one at a time; rc 1 may pass (no network yet, a clock not set yet fails the
+# certificate check), rc 2 will not
+run() {
+	mkdir $LOCK 2>/dev/null || { say "already running"; return 1; }
+	trap 'rmdir $LOCK 2>/dev/null' EXIT
+	tries=$1
+	while :; do
+		install_cdm
+		rc=$?
+		tries=$((tries - 1))
+		[ $rc -eq 1 ] && [ $tries -gt 0 ] || return $rc
+		sleep 30
+	done
+}
+
+case "$1" in
+	start)
+		[ -e $CDM_SO ] || [ -e /var/etc/.no-widevine-cdm ] && exit 0
+		( trap '' HUP; run 10 ) </dev/null >/dev/null 2>&1 &
+	;;
+	install)
+		if [ -e $CDM_SO ]; then
+			say "$CDM_SO is there"
+			exit 0
+		fi
+		( run 1 )
+	;;
+	status)
+		if md5_is $CDM_SO $CDM_FIXED_MD5; then
+			say "CDM $CDM_VERSION in $CDM_DIR"
+		elif [ -e $CDM_SO ]; then
+			say "another CDM in $CDM_DIR"
+		else
+			say "no CDM in $CDM_DIR"
+			exit 1
+		fi
+	;;
+	*)
+		echo "[${BASENAME}] Usage: $0 {start|install|status}"
+	;;
+esac

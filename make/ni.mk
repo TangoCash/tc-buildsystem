@@ -93,6 +93,11 @@ NI_IMAGE_PACKAGES += \
   endif
 endif
 
+# fetches the Widevine CDM at boot; 32-bit armhf, used by tc-libstb-hal only
+ifeq ($(BOXTYPE)-$(BS_PACKAGE_NEUTRINO_FLAVOUR),armbox-tc)
+NI_IMAGE_PACKAGES += widevine-cdm
+endif
+
 # see BS_PACKAGE_DMXCSA in package/pkg-configuration.mk
 ifeq ($(NI_DMXCSA),y)
 NI_IMAGE_PACKAGES += dmxcsa
