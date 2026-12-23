@@ -42,17 +42,16 @@ define DMXCSA_INSTALL_MODULE
 endef
 DMXCSA_INDIVIDUAL_HOOKS += DMXCSA_INSTALL_MODULE
 
-# started in runlevel S like in oe-alliance, before the camd and neutrino
-define DMXCSA_INSTALL_INIT_SCRIPT
-	$(INSTALL_EXEC) -D $(PKG_FILES_DIR)/dmxcsa.init $(TARGET_sysconfdir)/init.d/dmxcsa
-	$(UPDATE-RC.D) dmxcsa start 66 S .
-endef
-DMXCSA_INDIVIDUAL_HOOKS += DMXCSA_INSTALL_INIT_SCRIPT
-
 define DMXCSA_LINUX_RUN_DEPMOD
 	$(LINUX_RUN_DEPMOD)
 endef
 DMXCSA_TARGET_FINALIZE_HOOKS += DMXCSA_LINUX_RUN_DEPMOD
+
+# started in runlevel S like in oe-alliance, before the camd and neutrino
+define DMXCSA_INSTALL_INIT_SYSV
+	$(INSTALL_EXEC) -D $(PKG_FILES_DIR)/dmxcsa.init $(TARGET_sysconfdir)/init.d/dmxcsa
+	$(UPDATE-RC.D) dmxcsa start 66 S .
+endef
 
 dmxcsa: | $(TARGET_DIR)
 	$(call individual-package,$(PKG_NO_EXTRACT) $(PKG_NO_PATCHES))
