@@ -11,8 +11,8 @@ oe-alliance's bcm_nxpl_ctx.c, bcm_v3d_ctx.c and
 0001-mali-fbdev-use-hisilicon-native-window.patch.
 ---
  gfx/drivers_context/mali_fbdev_ctx.c |  17 +
- gfx/drivers_context/stb_ctx.c        | 615 +++++++++++++++++++++++++++
- 2 files changed, 632 insertions(+)
+ gfx/drivers_context/stb_ctx.c        | 638 +++++++++++++++++++++++++++
+ 2 files changed, 655 insertions(+)
  create mode 100644 gfx/drivers_context/stb_ctx.c
 
 diff --git a/gfx/drivers_context/mali_fbdev_ctx.c b/gfx/drivers_context/mali_fbdev_ctx.c
@@ -75,7 +75,7 @@ new file mode 100644
 index 0000000000..64a2c99b6c
 --- /dev/null
 +++ b/gfx/drivers_context/stb_ctx.c
-@@ -0,0 +1,615 @@
+@@ -0,0 +1,638 @@
 +/*  RetroArch - A frontend for libretro.
 + *
 + *  RetroArch is free software: you can redistribute it and/or modify it under the terms
@@ -93,8 +93,8 @@ index 0000000000..64a2c99b6c
 +/* EGL/GLES2 context of set-top boxes, the platform chosen at run time.
 + *
 + * The GL drivers of the boxes differ by box family, each with its own native
-+ * window: the Broadcom Nexus boxes have NXPL (libnxpl, libnexus), the
-+ * Broadcom boxes with the v3dplatform layer (Edision BCM72604) libv3dplatform,
++ * window: the Broadcom Nexus boxes have NXPL (libnxpl, with libnexus or, on
++ * the Vu+, libdvb_client), the Broadcom boxes with the v3dplatform layer (Edision BCM72604) libv3dplatform,
 + * the HiSilicon boxes the fbdev EGL of libMali. None of them is linked: the
 + * first one whose library is there is taken, so one build runs on all boxes
 + * (STB_CTX_PLATFORM=nxpl|v3d|mali overrides). Mali uses the fbdev context of
@@ -343,23 +343,39 @@ index 0000000000..64a2c99b6c
 +static void (*nxpl_default_window)(nxpl_window_info_t *);
 +static void *(*nxpl_create_window)(const nxpl_window_info_t *);
 +static void (*nxpl_destroy_window)(void *);
-+static int (*nexus_authenticated_join)(const void *);
++/* how the process joins the Nexus server: the Vu+ boxes have no libnexus, but
++ * libdvb_client, whose NxClient_* functions their libnxpl calls and which
++ * need the connection NxClient_Join makes */
++static int (*nxpl_join)(const void *);
++static const char *nxpl_join_name;
++/* Vu+: the window stays until the process exits (oe-alliance's
++ * bcm_nxpl_ctx.c: its Nexus objects must survive the EGL teardown) and is
++ * used again by the next context */
++static bool nxpl_keep_window;
++static void *nxpl_kept_window;
 +
 +/* the GL driver first: libnxpl takes its BEGL functions from it */
 +static bool nxpl_probe(void)
 +{
 +   void *nexus, *lib;
-+   if (     !stb_load("libv3ddriver.so")
-+         || !(nexus = stb_load("libnexus.so"))
-+         || !(lib   = stb_load("libnxpl.so")))
++   if (!stb_load("libv3ddriver.so"))
++      return false;
++   if ((nexus = stb_load("libnexus.so")))
++      nxpl_join_name   = "NEXUS_Platform_AuthenticatedJoin";
++   else if ((nexus = stb_load("libdvb_client.so")))
++   {
++      nxpl_join_name   = "NxClient_Join";
++      nxpl_keep_window = true;
++   }
++   if (!nexus || !(lib = stb_load("libnxpl.so")))
 +      return false;
 +   nxpl_register_display    = (void (*)(void **, void *))stb_sym(lib, "NXPL_RegisterNexusDisplayPlatform");
 +   nxpl_default_window      = (void (*)(nxpl_window_info_t *))stb_sym(lib, "NXPL_GetDefaultNativeWindowInfoEXT");
 +   nxpl_create_window       = (void *(*)(const nxpl_window_info_t *))stb_sym(lib, "NXPL_CreateNativeWindowEXT");
 +   nxpl_destroy_window      = (void (*)(void *))stb_sym(lib, "NXPL_DestroyNativeWindow");
-+   nexus_authenticated_join = (int (*)(const void *))stb_sym(nexus, "NEXUS_Platform_AuthenticatedJoin");
++   nxpl_join                = (int (*)(const void *))stb_sym(nexus, nxpl_join_name);
 +   return nxpl_register_display && nxpl_default_window && nxpl_create_window
-+      && nxpl_destroy_window && nexus_authenticated_join;
++      && nxpl_destroy_window && nxpl_join;
 +}
 +
 +static void nxpl_destroy(void *data)
@@ -370,7 +386,12 @@ index 0000000000..64a2c99b6c
 +   /* EGL lets go of the surface before its window goes */
 +   egl_destroy(&stb->egl);
 +   if (stb->window)
-+      nxpl_destroy_window(stb->window);
++   {
++      if (nxpl_keep_window)
++         nxpl_kept_window = stb->window;
++      else
++         nxpl_destroy_window(stb->window);
++   }
 +   free(stb);
 +}
 +
@@ -389,9 +410,9 @@ index 0000000000..64a2c99b6c
 +   if (!platform)
 +   {
 +      /* a client of the Nexus server of the box's driver (neutrino's) */
-+      int rc = nexus_authenticated_join(NULL);
++      int rc = nxpl_join(NULL);
 +      if (rc)
-+         RARCH_ERR("[STB] nxpl: NEXUS_Platform_AuthenticatedJoin: %d.\n", rc);
++         RARCH_ERR("[STB] nxpl: %s: %d.\n", nxpl_join_name, rc);
 +      nxpl_register_display(&platform, NULL);
 +   }
 +
@@ -404,6 +425,8 @@ index 0000000000..64a2c99b6c
 +   /* every window on the display needs a client ID of its own, in this
 +    * process or another; the first free one of the small table, which
 +    * also puts it above the windows before it */
++   stb->window      = nxpl_kept_window;
++   nxpl_kept_window = NULL;
 +   for (id = 0; id < 16 && !stb->window; id++)
 +   {
 +      info.client_id = info.z_order = id;
