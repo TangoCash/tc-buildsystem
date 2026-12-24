@@ -1,0 +1,25 @@
+skia: leave out atlases that can't be wrapped
+
+SkiaReplayAtlas::create() returns null when the atlas texture can't be taken
+over into the GL context of the painting thread. SkiaReplayCanvas put the
+null into its list and used it with the next image: the web process crashed
+(SkiaReplayAtlas::rectForImage()), on the Vu+ Ultimo 4K whenever the ARD
+HbbTV start bar was opened. Without the atlas the images are drawn as they
+are, as with no atlas at all.
+
+--- a/Source/WebCore/platform/graphics/skia/SkiaReplayCanvas.cpp
++++ b/Source/WebCore/platform/graphics/skia/SkiaReplayCanvas.cpp
+@@ -45,8 +45,11 @@
+         const auto& gpuAtlases = m_recording->gpuAtlases();
+         m_atlases.reserveInitialCapacity(gpuAtlases.size());
+ 
+-        for (const auto& gpuAtlas : gpuAtlases)
+-            m_atlases.append(SkiaReplayAtlas::create(gpuAtlas));
++        // An atlas that can't be wrapped here is left out: its images are drawn one by one.
++        for (const auto& gpuAtlas : gpuAtlases) {
++            if (auto atlas = SkiaReplayAtlas::create(gpuAtlas))
++                m_atlases.append(WTF::move(atlas));
++        }
+     }
+ }
+ 
