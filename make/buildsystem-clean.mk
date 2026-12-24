@@ -24,6 +24,9 @@ host-clean:
 host-bin-config-clean:
 	-find $(HOST_DIR)/bin -name *-config ! -name *pkg-config -delete
 
+images-clean:
+	-rm -rf $(IMAGE_DIR)
+
 staging-clean:
 	-rm -rf $(STAGING_DIR)
 
