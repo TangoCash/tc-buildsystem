@@ -1,0 +1,25 @@
+mov: hand out encrypted AC-3 samples unparsed
+
+AC-3 and E-AC-3 tracks are parsed in full (AVSTREAM_PARSE_FULL): the
+parser cuts the data anew at the syncwords. Without a key the samples
+stay encrypted and are handed out with AV_PKT_DATA_ENCRYPTION_INFO for
+the caller to decrypt (libeplayer3 with a CDM). There are no syncwords
+to find in them, so hundreds of samples came out glued together as one
+packet with the encryption info of a single one: no sound. A sample
+is one frame already, take such tracks as they are.
+
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -3033,6 +3033,12 @@
+         break;
+     case AV_CODEC_ID_AC3:
+     case AV_CODEC_ID_EAC3:
++        /* Samples left encrypted for the caller (no key given) have no
++         * syncword the parser could find: hand them out as they are. */
++        sti->need_parsing = sc->cenc.default_encrypted_sample &&
++                            !c->decryption_keys && !c->decryption_default_key ?
++                            AVSTREAM_PARSE_NONE : AVSTREAM_PARSE_FULL;
++        break;
+     case AV_CODEC_ID_MPEG1VIDEO:
+     case AV_CODEC_ID_VC1:
+     case AV_CODEC_ID_VP8:
