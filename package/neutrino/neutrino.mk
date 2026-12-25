@@ -149,10 +149,6 @@ NEUTRINO_CONF_OPTS += --with-lua-provider=$(BS_PACKAGE_LUAINTERPRETER)
 NEUTRINO_DEPENDENCIES += pugixml
 NEUTRINO_CONF_OPTS += --enable-pugixml
 
-# the audio player and the internet radio; neutrino leaves them out
-# without it and plays audio files in the movie player
-NEUTRINO_CONF_OPTS += --enable-audioplayer
-
 ifeq ($(BS_PACKAGE_NEUTRINO_PIP),y)
   NEUTRINO_CONF_OPTS += --enable-pip
 endif
@@ -184,10 +180,14 @@ ifeq ($(BS_PACKAGE_NEUTRINO_MCP),y)
   NEUTRINO_CONF_OPTS += --enable-mcp
 endif
 
-# what only ni-neutrino and its fork tc-neutrino have: the web interface and
-# API docs, the QR code for MCP and SoftCSA; tuxbox-neutrino brings its
-# own web interface
+# what only ni-neutrino and its fork tc-neutrino have: the switch for the
+# audio player, the web interface and API docs, the QR code for MCP and
+# SoftCSA; tuxbox-neutrino brings its own web interface
 ifneq ($(filter $(BS_PACKAGE_NEUTRINO_FLAVOUR),ni tc),)
+
+  # the audio player and the internet radio; without it they are left out
+  # and the movie player plays audio files (tuxbox-neutrino always has them)
+  NEUTRINO_CONF_OPTS += --enable-audioplayer
 
   ifeq ($(BS_PACKAGE_NEUTRINO_API_DOC),y)
     NEUTRINO_DEPENDENCIES += swagger-ui
