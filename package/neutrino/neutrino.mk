@@ -149,6 +149,10 @@ NEUTRINO_CONF_OPTS += --with-lua-provider=$(BS_PACKAGE_LUAINTERPRETER)
 NEUTRINO_DEPENDENCIES += pugixml
 NEUTRINO_CONF_OPTS += --enable-pugixml
 
+# the audio player and the internet radio; neutrino leaves them out
+# without it and plays audio files in the movie player
+NEUTRINO_CONF_OPTS += --enable-audioplayer
+
 ifeq ($(BS_PACKAGE_NEUTRINO_PIP),y)
   NEUTRINO_CONF_OPTS += --enable-pip
 endif
