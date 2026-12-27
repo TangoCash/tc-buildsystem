@@ -38,6 +38,37 @@ ifeq ($(MAKELEVEL)-$(BS_IGNORE_BOXMODEL_CHECK),0-n)
   endif
 endif
 
+# The boxes with libxcrypt need a toolchain with glibc 2.39 or later. An older
+# one has a libcrypt.so.1 of its own: libs-cross copies it to /lib, where it
+# hides the one of libxcrypt, and vsftpd, sshd or posix.unistd don't start for
+# want of XCRYPT_2.0. The version of crosstool-ng doesn't tell them apart, it
+# stayed the same with the change to glibc 2.44.
+CROSS_LIBCRYPT = $(CROSS_DIR)/$(GNU_TARGET_NAME)/sys-root/lib/libcrypt.so.1
+ifeq ($(BS_PACKAGE_LIBXCRYPT),y)
+  CROSS_OUTDATED := $(wildcard $(CROSS_LIBCRYPT))
+endif
+
+# Not checked for the goals that don't build with the toolchain or renew it.
+CROSS_CHECK_SKIP_GOALS = \
+	$(filter-out box-switch,$(BOXMODEL_CHECK_SKIP_GOALS)) \
+	crosstool-% crosstools-% \
+	menuconfig local local-%
+
+ifeq ($(MAKELEVEL),0)
+  ifneq ($(MAKECMDGOALS),)
+    ifeq ($(findstring clean,$(MAKECMDGOALS))$(filter $(CROSS_CHECK_SKIP_GOALS),$(MAKECMDGOALS)),)
+      ifneq ($(CROSS_OUTDATED),)
+        $(info )
+        $(info The toolchain in $(CROSS_DIR))
+        $(info has a glibc older than 2.39. Run 'make crosstool' to build it anew;)
+        $(info this cleans the build directories too.)
+        $(info )
+        $(error outdated toolchain)
+      endif
+    endif
+  endif
+endif
+
 # 'git clean -fdx' leaves nested git repositories alone (only '-ffdx'
 # removes them); so make $(CROSS_BASE), $(HOST_DIR) and $(SOURCE_DIR) one
 # to keep the toolchains, the host tools and the sources. Unlike CROSS_BASE
@@ -162,6 +193,12 @@ $(SOURCE_DIR_GIT):
 # -----------------------------------------------------------------------------
 
 libs-cross: | $(TARGET_DIR)
+ifeq ($(BS_PACKAGE_LIBXCRYPT),y)
+	@if test -e $(CROSS_LIBCRYPT); then \
+		$(call WARNING,"The toolchain has a glibc older than 2.39",": run 'make crosstool' to build it anew"); \
+		false; \
+	fi
+endif
 	$(INSTALL_COPY) $(CROSS_DIR)/$(GNU_TARGET_NAME)/sys-root/lib/*so* $(TARGET_base_libdir)
 ifeq ($(BOXSERIES),hd2)
 	$(CD) $(TARGET_base_libdir); \

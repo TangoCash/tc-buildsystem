@@ -158,10 +158,11 @@ crosstool-ng.upgradeconfig: crosstool-ng.do_prepare
 # -----------------------------------------------------------------------------
 
 # marks the crosstool-ng version the toolchain in $(CROSS_DIR) was built with;
-# another version builds it anew (crosstool-ng removes CROSS_DIR first)
+# another version builds it anew (crosstool-ng removes CROSS_DIR first), and
+# so does an outdated glibc (see make/buildsystem-bootstrap.mk)
 CROSSTOOL_NG_STAMP = $(CROSS_DIR)/.crosstool-ng-$(CROSSTOOL_NG_VERSION)
 
-ifeq ($(wildcard $(CROSSTOOL_NG_STAMP)),)
+ifeq ($(if $(CROSS_OUTDATED),,$(wildcard $(CROSSTOOL_NG_STAMP))),)
 
 crosstool-ng: crosstool-ng.do_compile
 	$(foreach hook,$($(PKG)_CLEANUP_HOOKS),$(call $(hook))$(sep))
