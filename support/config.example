@@ -59,11 +59,9 @@ MAINTAINER = $(shell whoami)
 #BOXMODEL = vuuno4kse
 #BOXMODEL = vuduo
 
-# images of several armbox models without 'make clean' in between:
-# 'make box-images' builds one after the other (a layout behind a colon,
-# the box set up last is the one to work with); 'make box-switch
-# BOXMODEL=...' switches the build directories only (see
-# make/buildsystem-boxswitch.mk)
+# images of several boxes: 'make box-images' builds one after the other (a
+# layout behind a colon); each box has its own directories, so changing
+# BOXMODEL needs no 'make clean'
 #BOX_IMAGES = hd51:single hd60 osmio4kplus hd51
 
 # -----------------------------------------------------------------------------
@@ -95,7 +93,7 @@ MAINTAINER = $(shell whoami)
 # After a change the host-tools and the target must be built anew
 #BS_PACKAGE_LUAINTERPRETER = lua
 
-# opkg feed of the .ipk add-ons (hd5x, hd6x and Vu+ boxes); the image looks
+# opkg feed of the .ipk add-ons; the image looks
 # in <url>/<abi>/<box model>, <abi> from the toolchain, e.g.
 # gcc16.2.0-glibc2.44; 'make ipk-feed' builds it; empty for no feed
 #BS_PACKAGE_OPKG_FEED_URL = http://neutrino-images.de/neutrino-images/addons
@@ -142,6 +140,19 @@ MAINTAINER = $(shell whoami)
 
 # Rebuild a package automatically when its makefile has changed (default: y)
 #BS_REBUILD_ON_MK_CHANGE = n
+
+# Each package is packed after it is built: as .ipk, and with all it
+# installed into .pkg-cache/<abi>/<box model>/build/; built again with
+# nothing changed (after 'make clean', say), it is unpacked from there
+# instead (package/pkg-cache.mk). The root filesystem of the image is
+# installed from the .ipk with opkg (rootfs-ipk in make/target-rootfs.mk).
+# A package is built again when its own directory, its version or source,
+# its dependencies, the flags, the paths or the default options of the
+# buildsystem change; not for other changes of the makefiles of the
+# buildsystem. Build a package also when the cache has it (on the command
+# line: make zlib-clean zlib BS_IPK_CACHE_RESTORE=n; for all after a change
+# of the steps of building: make clean image BS_IPK_CACHE_RESTORE=n)
+#BS_IPK_CACHE_RESTORE = n
 
 # -----------------------------------------------------------------------------
 

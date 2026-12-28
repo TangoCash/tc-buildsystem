@@ -3,125 +3,127 @@
 #
 # -----------------------------------------------------------------------------
 
-# packages of the image, depending on the box; config.local may leave some
-# out (BS_PACKAGES_SKIP, but not those of NI_IMAGE_REQUIRED) and add own ones
-# (BS_PACKAGES_OWN); 'make print-image-packages' lists them (menuconfig)
-NI_IMAGE_REQUIRED = kernel blobs neutrino busybox sysvinit autofs sysconfdir init-scripts
+# The packages of the image, in the order they are built. Each with what it
+# needs: its dependencies are built before, and installed too. Change the
+# list here; BS_PACKAGES_OWN in config.local adds packages of your own,
+# BS_PACKAGES_SKIP leaves some out, but not those of IMAGE_REQUIRED;
+# 'make print-image-packages' lists them (menuconfig).
+IMAGE_REQUIRED = kernel blobs neutrino busybox sysvinit opkg autofs sysconfdir init-scripts
 
-NI_IMAGE_PACKAGES = \
-	neutrino-plugins \
-	doscam-webif-skin \
-	logo-addon \
-	fbshot \
-	chrony \
-	tzdata \
-	smartmontools \
-	sg3_utils \
-	nano \
-	hd-idle \
-	hdparm \
-	nfs-utils \
-	e2fsprogs \
-	ntfs-3g \
-	exfat-utils \
-	dosfstools \
-	mtd-utils \
-	ushare \
-	xupnpd \
-	inadyn \
-	samba \
-	vsftpd \
-	dropbear \
-	busybox \
-	sysvinit \
-	coreutils \
-	procps-ng \
-	wpa_supplicant \
-	wget \
-	streamripper \
-	lua-cjson
-# djmount: not built (was "#make djmount")
+IMAGE_PACKAGES =
+IMAGE_PACKAGES += kernel
+# kernel modules of other sources
+ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd2 hd5x hd6x vuduo))
+IMAGE_PACKAGES += rtl8192eu
+IMAGE_PACKAGES += rtl8812au
+IMAGE_PACKAGES += rtl8822bu
+endif
+ifeq ($(BOXSERIES),hd6x)
+IMAGE_PACKAGES += hd6x-mali-drivers
+endif
+IMAGE_PACKAGES += blobs
+IMAGE_PACKAGES += neutrino
+IMAGE_PACKAGES += neutrino-plugins
+IMAGE_PACKAGES += doscam-webif-skin
+IMAGE_PACKAGES += logo-addon
+IMAGE_PACKAGES += fbshot
+IMAGE_PACKAGES += chrony
+IMAGE_PACKAGES += tzdata
+IMAGE_PACKAGES += smartmontools
+IMAGE_PACKAGES += sg3_utils
+IMAGE_PACKAGES += nano
+IMAGE_PACKAGES += hd-idle
+IMAGE_PACKAGES += hdparm
+IMAGE_PACKAGES += nfs-utils
+IMAGE_PACKAGES += e2fsprogs
+IMAGE_PACKAGES += ntfs-3g
+IMAGE_PACKAGES += exfat-utils
+IMAGE_PACKAGES += dosfstools
+IMAGE_PACKAGES += mtd-utils
+#IMAGE_PACKAGES += djmount
+IMAGE_PACKAGES += ushare
+IMAGE_PACKAGES += xupnpd
+IMAGE_PACKAGES += inadyn
+# no room for it on the nevis, but for opkg
+ifneq ($(BOXMODEL),nevis)
+IMAGE_PACKAGES += samba
+endif
+IMAGE_PACKAGES += vsftpd
+IMAGE_PACKAGES += dropbear
+IMAGE_PACKAGES += busybox
+IMAGE_PACKAGES += sysvinit
+IMAGE_PACKAGES += coreutils
+IMAGE_PACKAGES += procps-ng
+IMAGE_PACKAGES += wpa_supplicant
+IMAGE_PACKAGES += wget
+IMAGE_PACKAGES += streamripper
+IMAGE_PACKAGES += lua-cjson
 ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd2 hd5x hd6x vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse edision4k vuduo))
-NI_IMAGE_PACKAGES += \
-	channellogos \
-	fart \
-	sl \
-	jq \
-	less \
-	parted \
-	openvpn \
-	openssh \
-	ethtool \
-	f2fs-tools
+IMAGE_PACKAGES += channellogos
+IMAGE_PACKAGES += fart
+IMAGE_PACKAGES += sl
+IMAGE_PACKAGES += jq
+IMAGE_PACKAGES += less
+IMAGE_PACKAGES += parted
+IMAGE_PACKAGES += openvpn
+IMAGE_PACKAGES += openssh
+IMAGE_PACKAGES += ethtool
+IMAGE_PACKAGES += f2fs-tools
   ifneq ($(BOXMODEL),kronos_v2)
-NI_IMAGE_PACKAGES += \
-	links \
-	bash \
-	iperf \
-	minicom \
-	minidlna \
-	mc \
-	dvbsnoop \
-	dvb-apps
+IMAGE_PACKAGES += links
+IMAGE_PACKAGES += bash
+IMAGE_PACKAGES += iperf
+IMAGE_PACKAGES += minicom
+IMAGE_PACKAGES += minidlna
+IMAGE_PACKAGES += mc
+IMAGE_PACKAGES += dvbsnoop
+IMAGE_PACKAGES += dvb-apps
   endif
   ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse edision4k vuduo))
-NI_IMAGE_PACKAGES += \
-	irqbalance \
-	udpxy \
-	evtest \
-	gptfdisk \
-	rsync \
-	ofgwrite \
-	aio-grab \
-	minisatip \
-	xfsprogs \
-	libxslt \
-	xz \
-	sysstat \
-	davfs2 \
-	python3 \
-	python-pip \
-	python-streamlink \
-	python-yt-dlp \
-	wpe-browser
+IMAGE_PACKAGES += irqbalance
+IMAGE_PACKAGES += udpxy
+IMAGE_PACKAGES += evtest
+IMAGE_PACKAGES += gptfdisk
+IMAGE_PACKAGES += rsync
+IMAGE_PACKAGES += ofgwrite
+IMAGE_PACKAGES += aio-grab
+IMAGE_PACKAGES += minisatip
+IMAGE_PACKAGES += xfsprogs
+IMAGE_PACKAGES += libxslt
+IMAGE_PACKAGES += xz
+IMAGE_PACKAGES += sysstat
+IMAGE_PACKAGES += davfs2
+IMAGE_PACKAGES += python3
+IMAGE_PACKAGES += python-pip
+IMAGE_PACKAGES += python-streamlink
+IMAGE_PACKAGES += python-yt-dlp
+IMAGE_PACKAGES += wpe-browser
   endif
   ifeq ($(DEBUG),yes)
-NI_IMAGE_PACKAGES += \
-	strace \
-	valgrind \
-	gdb
+IMAGE_PACKAGES += strace
+IMAGE_PACKAGES += valgrind
+IMAGE_PACKAGES += gdb
   endif
 endif
-
 # fetches the Widevine CDM at boot; 32-bit armhf, used by tc-libstb-hal only
 ifeq ($(BOXTYPE)-$(BS_PACKAGE_NEUTRINO_FLAVOUR),armbox-tc)
-NI_IMAGE_PACKAGES += widevine-cdm
+IMAGE_PACKAGES += widevine-cdm
 endif
-
 # see BS_PACKAGE_DMXCSA in package/pkg-configuration.mk
 ifeq ($(NI_DMXCSA),y)
-NI_IMAGE_PACKAGES += dmxcsa
+IMAGE_PACKAGES += dmxcsa
 endif
-# see NI_OPKG in package/pkg-configuration.mk
-ifeq ($(NI_OPKG),y)
-NI_IMAGE_PACKAGES += opkg
-endif
+IMAGE_PACKAGES += opkg
+IMAGE_PACKAGES += autofs
+IMAGE_PACKAGES += sysconfdir
+IMAGE_PACKAGES += init-scripts
 
-NI_IMAGE_BUILD = $(filter-out $(filter-out $(NI_IMAGE_REQUIRED),$(BS_PACKAGES_SKIP)),$(NI_IMAGE_PACKAGES))
+IMAGE_BUILD = $(filter-out $(filter-out $(IMAGE_REQUIRED),$(BS_PACKAGES_SKIP)),$(IMAGE_PACKAGES)) $(BS_PACKAGES_OWN)
 
 image \
 ni-image:
 	@echo "starting 'make $(@)' build with "$(PARALLEL_JOBS)" threads!"
-	$(MAKE) kernel
-	$(MAKE) blobs
-	$(MAKE) neutrino
-	$(foreach p,$(NI_IMAGE_BUILD),$(MAKE) $(p)$(sep))
-	$(MAKE) autofs
-	$(MAKE) sysconfdir
-	$(MAKE) init-scripts
-ifneq ($(BS_PACKAGES_OWN),)
-	$(MAKE) $(BS_PACKAGES_OWN)
-endif
+	$(foreach p,$(IMAGE_BUILD),$(MAKE) $(p)$(sep))
 ifeq ($(PERSONALIZE),yes)
 	$(MAKE) personalize
 endif
@@ -130,8 +132,8 @@ endif
 	@$(MAKE) done
 
 print-image-packages:
-	@echo "required: $(NI_IMAGE_REQUIRED)"
-	@echo "packages: $(NI_IMAGE_PACKAGES)"
+	@echo "required: $(IMAGE_REQUIRED)"
+	@echo "packages: $(IMAGE_PACKAGES)"
 	@echo "skip: $(BS_PACKAGES_SKIP)"
 	@echo "own: $(BS_PACKAGES_OWN)"
 
@@ -158,6 +160,29 @@ ni-images:
 	done;
 	$(MAKE) clean
 
+# The images of BOX_IMAGES one after the other, each entry a box model,
+# optionally with its layout behind a colon (hd51:single). Each box has its
+# own directories; what they have at the end is of its last entry.
+#
+#   make box-images BOX_IMAGES="hd51:single hd60 osmio4kplus hd51"
+BOX_IMAGES ?= hd51:single hd60 osmio4kplus hd51
+
+box-images:
+	@failed=; done_=; \
+	for b in $(BOX_IMAGES); do \
+		box=$${b%%:*}; layout=; \
+		case "$$b" in *:*) layout="IMAGE_LAYOUT=$${b#*:}";; esac; \
+		echo "box-images: $$b"; \
+		if $(MAKE) BOXMODEL=$$box $$layout clean && \
+		   $(MAKE) BOXMODEL=$$box $$layout image; then \
+			done_="$$done_ $$b"; \
+		else \
+			failed="$$failed $$b"; \
+		fi; \
+	done; \
+	echo "box-images: built:$${done_:- none}"; \
+	if [ -n "$$failed" ]; then echo "box-images: FAILED:$$failed"; exit 1; fi
+
 personalized-image:
 	$(MAKE) image PERSONALIZE=yes
 
@@ -165,5 +190,5 @@ personalized-image:
 
 PHONY += image ni-image
 PHONY += print-image-packages
-PHONY += images ni-images
+PHONY += images ni-images box-images
 PHONY += personalized-image

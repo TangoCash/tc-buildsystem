@@ -28,6 +28,11 @@ KERNEL_MODULE_MAKE_VARS = \
 	INSTALL_MOD_PATH=$(TARGET_DIR) \
 	INSTALL_HDR_PATH=$(TARGET_DIR)
 
+# the flags the kernel needs with gcc 16, where its headers do too (3.9,
+# 3.14; LINUX_KERNEL_KCFLAGS of package/kernel/kernel.mk, read later)
+KERNEL_MODULE_MAKE_VARS += \
+	$(if $(LINUX_KERNEL_KCFLAGS),KCFLAGS="$(LINUX_KERNEL_KCFLAGS)")
+
 define KERNEL_MODULE_BUILD_CMDS_DEFAULT
 	$(CD) $(PKG_BUILD_DIR); \
 		$(LINUX_MAKE_ENV) $($(PKG)_MAKE_ENV) \
@@ -62,11 +67,13 @@ endef
 
 define kernel-module
 	$(eval PKG_MODE = $(pkg-mode))
+	$(if $(pkg-cache-hit),$(call PKG_CACHE_RESTORE,$(1)),
 	$(call PREPARE,$(1))
+	$(call KERNEL_TREE_NEEDED)
 	$(if $(filter $(1),$(PKG_NO_BUILD)),,$(call KERNEL_MODULE_BUILD))
 	$(if $(filter $(1),$(PKG_NO_INSTALL)),,$(call KERNEL_MODULE_INSTALL))
 	$(Q)$(call LINUX_RUN_DEPMOD)
-	$(call FOLLOWUP,$(1))
+	$(call FOLLOWUP,$(1)))
 endef
 
 # -----------------------------------------------------------------------------

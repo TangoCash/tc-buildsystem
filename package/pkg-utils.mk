@@ -566,8 +566,10 @@ ifeq ($(PKG_MODE),LUAROCKS)
     $(PKG)_DEPENDENCIES += luainterpreter
   endif
 endif
+# a kernel module names the kernel among its dependencies itself too, so it
+# is in its fingerprint (package/pkg-cache.mk), made before this is read
 ifeq ($(PKG_MODE),KERNEL_MODULE)
-  $(PKG)_DEPENDENCIES += kernel-$(BOXTYPE)
+  $(PKG)_DEPENDENCIES := $(sort $($(PKG)_DEPENDENCIES) kernel)
 endif
 ifeq ($(PKG_MODE),LUKE)
   $(PKG)_DEPENDENCIES += host-luainterpreter
@@ -644,6 +646,8 @@ PKG_NO_CONFIGURE = pkg-no-configure
 PKG_NO_BUILD = pkg-no-build
 PKG_NO_INSTALL = pkg-no-install
 PKG_NO_TOUCH = pkg-no-touch
+# no file lists: a step of a package that installs nothing (kernel.prepare)
+PKG_NO_FILES_LIST = pkg-no-files-list
 
 # -----------------------------------------------------------------------------
 
@@ -847,7 +851,8 @@ define PREPARE # (control-flag(s))
 	$(if $(VERBOSE),$(call PKG_DEBUG_VARIABLES,$(1)))
 	$(call STARTUP)
 	$(if $($(PKG)_DEPENDENCIES),$(call DEPENDENCIES))
-	$(if $(filter $(PKG_DESTINATION),TARGET),$(call TARGET_FILES_LIST,before))
+	$(if $(filter $(PKG_DESTINATION),TARGET),$(if $(filter $(1),$(PKG_NO_FILES_LIST)),,$(call TARGET_FILES_LIST,before)))
+	$(call PKG_CACHE_BEFORE)
 	$(if $(filter $(1),$(PKG_NO_DOWNLOAD)),,$(call DOWNLOAD,$($(PKG)_SITE),$($(PKG)_SOURCE)))
 	$(if $(filter $(1),$(PKG_NO_EXTRACT)),,$(call EXTRACT,$(BUILD_DIR)))
 	$(if $(filter $(1),$(PKG_NO_PATCHES)),,$(call APPLY_PATCHES,$($(PKG)_PATCH),$($(PKG)_PATCH_CUSTOM)))
@@ -903,18 +908,27 @@ endef
 # -----------------------------------------------------------------------------
 
 define TOUCH
-	$(MAKE) $(if $(VERBOSE),,-s) $(HOST_DEPS_DIR) $(DEPS_DIR)
+	$(Q)$(INSTALL) -d $(HOST_DEPS_DIR) $(DEPS_DIR)
 	$(Q)touch $(if $(findstring host-,$(@)),$(HOST_DEPS_DIR),$(DEPS_DIR))/$(@)
 endef
 
 # -----------------------------------------------------------------------------
 
 # record the files a target package installs into TARGET_DIR, in
-# $(TARGET_FILES_LIST_DIR)/<pkg>.list, as Buildroot does for graph-size: a
+# $(FILES_LIST_DIR)/<pkg>.target-list, as Buildroot does for graph-size: a
 # snapshot after its dependencies are built, another when it is done; the
 # .ipk add-ons (package/pkg-ipk.mk) are made from these lists
+#
+# So for HOST_DIR, in <pkg>.host-list next to it: config scripts and Qt's host
+# tools are for the box; they are taken out when another box is built
+# (host-boxmodel.sh), and go into the cache (package/pkg-cache.mk). Not the
+# stamps of host packages, the box of HOST_DIR and Python's bytecode.
+HOST_FILES_LIST_EXCLUDE = ^/\.deps(/|$$)|^/\.(boxmodel|target-dir)|/__pycache__/|\.pyc$$
+
 define TARGET_FILES_LIST # (before|after)
-	$(Q)$(SUPPORT_DIR)/scripts/pkg-files.sh $(1) $(TARGET_DIR) $(TARGET_FILES_LIST_DIR) $(pkgname)
+	$(Q)PKG_FILES_QUIET='$(subst $(space),|,$(strip $(IPK_FILES_EXCLUDE)))' \
+		$(SUPPORT_DIR)/scripts/pkg-files.sh $(1) $(TARGET_DIR) $(FILES_LIST_DIR) $(pkgname) target
+	$(Q)$(SUPPORT_DIR)/scripts/pkg-files.sh $(1) $(HOST_DIR) $(FILES_LIST_DIR) $(pkgname) host '$(HOST_FILES_LIST_EXCLUDE)'
 endef
 
 # -----------------------------------------------------------------------------
@@ -927,6 +941,8 @@ define FOLLOWUP # (control-flag(s))
 	$(if $(filter $(PKG_DESTINATION),HOST),$(call HOST_FOLLOWUP),$(call TARGET_FOLLOWUP))
 	$(foreach hook,$($(PKG)_POST_FOLLOWUP_HOOKS),$(call $(hook))$(sep))
 	$(if $(filter $(PKG_DESTINATION),TARGET),$(call TARGET_FILES_LIST,after))
+	$(call PKG_CACHE_STORE)
+	$(call PKG_CACHE_NOTE_NESTED)
 	$(Q)$(if $(filter $(1),$(PKG_NO_TOUCH)),,$(call TOUCH))
 	$(Q)$(call ENDUP)
 endef

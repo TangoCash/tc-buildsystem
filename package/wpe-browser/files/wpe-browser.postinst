@@ -6,6 +6,6 @@ for l in libEGL.so.1 libGLESv2.so.2; do
 		ln -sf libv3ddriver.so $IPKG_INSTROOT/usr/lib/$l
 	fi
 done
-# neutrino lists the hbbtv plugin; it may not run (e.g. 'opkg -o')
-wget -q -O /dev/null http://localhost/control/reloadplugins || true
+# neutrino lists the hbbtv plugin; not when an image is made
+[ -n "$IPKG_INSTROOT" ] || wget -q -O /dev/null http://localhost/control/reloadplugins || true
 exit 0

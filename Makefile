@@ -247,7 +247,6 @@ include package/Makefile.in
 
 include make/buildsystem-bootstrap.mk
 include make/buildsystem-clean.mk
-include make/buildsystem-boxswitch.mk
 include make/buildsystem-helpers.mk
 include make/buildsystem-prerequisites.mk
 include make/buildsystem-toolcheck.mk
@@ -281,7 +280,9 @@ endif
 # package/<pkg>/*.mk or package/<group>/<pkg>/*.mk are covered; packages
 # depending on it are not rebuilt.
 # The package's <PKG>_DEPENDENCIES are added as order-only prerequisites,
-# so make also checks them, e.g. host-libffi when building host-python3.
+# so make also checks them, e.g. host-libffi when building host-python3;
+# not those only for building (PKG_CACHE_BUILD_ONLY): PREPARE makes them
+# when the package is built, and one from the cache needs none.
 BS_REBUILD_ON_MK_CHANGE ?= y
 ifeq ($(BS_REBUILD_ON_MK_CHANGE),y)
 # value of $(1) if it is defined; no warning with --warn-undefined-variables
@@ -290,7 +291,7 @@ PKG_MK_PREREQUISITES := $(shell grep -H -o -E '^(host-)?[a-z0-9][a-z0-9._+-]*:' 
 	awk -F: '{ n = split($$1, d, "/"); if ($$2 == d[n-1] || $$2 == "host-" d[n-1]) print $$2 "|" $$1 }')
 $(foreach p,$(PKG_MK_PREREQUISITES),\
 	$(eval $(word 1,$(subst |, ,$(p))): $(word 2,$(subst |, ,$(p))) | \
-		$(call pkg-mk-dependencies,$(call UPPERCASE,$(word 1,$(subst |, ,$(p))))_DEPENDENCIES)))
+		$(filter-out $(PKG_CACHE_BUILD_ONLY),$(call pkg-mk-dependencies,$(call UPPERCASE,$(word 1,$(subst |, ,$(p))))_DEPENDENCIES))))
 endif
 
 include make/ni.mk

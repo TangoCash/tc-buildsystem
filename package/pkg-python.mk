@@ -23,7 +23,7 @@ HOST_PYTHON_PATH = $(HOST_PYTHON_LIB_DIR)
 # -----------------------------------------------------------------------------
 
 PKG_PYTHON_HOST_PLATFORM = $(TARGET_ARCH)-linux
-PKG_PYTHON_PROJECT_BASE = $(BUILD_DIR)/$(PYTHON3_DIR)
+PKG_PYTHON_PROJECT_BASE = $(PYTHON3_PROJECT_BASE)
 
 # basename does not evaluate if a file exists, so we must check to ensure
 # the _sysconfigdata__linux_*.py file exists. The "|| true" is added to return
@@ -152,10 +152,11 @@ endef
 
 define python-package
 	$(eval PKG_MODE = $(pkg-mode))
+	$(if $(pkg-cache-hit),$(call PKG_CACHE_RESTORE,$(1)),
 	$(call PREPARE,$(1))
 	$(if $(filter $(1),$(PKG_NO_BUILD)),,$(call TARGET_PYTHON_BUILD))
 	$(if $(filter $(1),$(PKG_NO_INSTALL)),,$(call TARGET_PYTHON_INSTALL))
-	$(call FOLLOWUP,$(1))
+	$(call FOLLOWUP,$(1)))
 endef
 
 # -----------------------------------------------------------------------------

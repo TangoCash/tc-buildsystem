@@ -3,37 +3,30 @@
 #
 # -----------------------------------------------------------------------------
 
-# marks the box the build directories were bootstrapped for
-BOXMODEL_STAMP = $(BUILD_DIR)/.$(BOXTYPE)-$(BOXMODEL)
-
-# Refuse to build for another box than the one $(BUILD_DIR) was
-# bootstrapped for; $(DEPS_DIR) and $(TARGET_DIR) would mix both boxes.
-# Only checked in the top level make and not for cleaning, information
-# and source handling targets, nor for 'make images', which cleans per box,
-# and 'make box-switch' / 'box-images' (make/buildsystem-boxswitch.mk).
-BOXMODEL_CHECK_SKIP_GOALS = \
-	help printenv print-targets .print-phony local-files \
+# The build directories, stamps, file lists and TARGET_DIR are the box's
+# own (make/environment-build.mk). Before that, they were shared, and a
+# file in BUILD_BASE (.<boxtype>-<box>) told the box they were for; such a
+# tree is moved over once with 'make old-layout-clean'.
+OLD_LAYOUT_GOALS = old-layout-clean help printenv print-targets .print-phony \
 	toolcheck bashcheck crosscheck varcheck \
-	init preqs download ni-sources update update-% switch-url \
-	crosstool crosstools crosstool.% crosstools.% \
-	images ni-images \
-	box-switch box-switch-kernel-version box-images
+	local-files menuconfig print-image-packages
 
-BS_IGNORE_BOXMODEL_CHECK ?= n
+OLD_LAYOUT_FOUND = $(strip \
+	$(wildcard $(addprefix $(BUILD_BASE)/.,$(addsuffix -*,coolstream armbox mipsbox))) \
+	$(shell find $(DEPS_BASE) $(FILES_LIST_BASE) -mindepth 1 -maxdepth 1 -type f -print -quit 2>/dev/null) \
+	$(wildcard $(TARGET_BASE)/usr $(TARGET_BASE)/.version))
 
-ifeq ($(MAKELEVEL)-$(BS_IGNORE_BOXMODEL_CHECK),0-n)
-  ifneq ($(MAKECMDGOALS),)
-    ifeq ($(findstring clean,$(MAKECMDGOALS))$(filter $(BOXMODEL_CHECK_SKIP_GOALS),$(MAKECMDGOALS)),)
-      BOXMODEL_STAMPS_FOREIGN := $(filter-out $(BOXMODEL_STAMP),\
-	$(wildcard $(addprefix $(BUILD_DIR)/.,$(addsuffix -*,coolstream armbox mipsbox))))
-      ifneq ($(BOXMODEL_STAMPS_FOREIGN),)
-        $(info )
-        $(info The build directories were bootstrapped for '$(subst $(BUILD_DIR)/.,,$(BOXMODEL_STAMPS_FOREIGN))',)
-        $(info but BOXMODEL is '$(BOXMODEL)'. Run 'make clean' first, or set)
-        $(info BS_IGNORE_BOXMODEL_CHECK=y if you know what you are doing.)
-        $(info )
-        $(error BOXMODEL changed without 'make clean')
-      endif
+ifeq ($(MAKELEVEL),0)
+  ifeq ($(filter $(MAKECMDGOALS),$(OLD_LAYOUT_GOALS)),)
+    ifneq ($(OLD_LAYOUT_FOUND),)
+      $(info )
+      $(info The build directories are laid out as before each box had its own)
+      $(info ($(firstword $(OLD_LAYOUT_FOUND))). Run 'make old-layout-clean')
+      $(info once: it removes $(notdir $(BUILD_BASE)), $(notdir $(DEPS_BASE)), $(notdir $(FILES_LIST_BASE)) and $(notdir $(TARGET_BASE)), and the config)
+      $(info scripts in $(HOST_DIR)/bin; the toolchains, host tools, sources,)
+      $(info downloads and $(notdir $(STAGING_DIR)) stay. Then 'make bootstrap'.)
+      $(info )
+      $(error old layout of the build directories)
     endif
   endif
 endif
@@ -50,7 +43,11 @@ endif
 
 # Not checked for the goals that don't build with the toolchain or renew it.
 CROSS_CHECK_SKIP_GOALS = \
-	$(filter-out box-switch,$(BOXMODEL_CHECK_SKIP_GOALS)) \
+	help printenv print-targets .print-phony local-files print-image-packages \
+	toolcheck bashcheck crosscheck varcheck \
+	init preqs download ni-sources update update-% switch-url \
+	crosstool crosstools crosstool.% crosstools.% \
+	images ni-images box-images \
 	crosstool-% crosstools-% \
 	menuconfig local local-%
 
@@ -68,6 +65,28 @@ ifeq ($(MAKELEVEL),0)
     endif
   endif
 endif
+
+# what target packages put into HOST_DIR follows the box built; as make
+# reads the makefiles, at every level (make images builds box after box)
+ifneq ($(MAKECMDGOALS),old-layout-clean)
+  HOST_BOXMODEL_SWITCH := $(shell $(SUPPORT_DIR)/scripts/host-boxmodel.sh switch \
+	$(HOST_DIR) $(FILES_LIST_BASE) $(DEPS_BASE) $(BOXMODEL) $(TARGET_DIR))
+endif
+
+old-layout-clean:
+	@if [ -z "$(OLD_LAYOUT_FOUND)" ]; then \
+		echo "The build directories are not laid out as before; nothing to do."; \
+	elif [ -n "$$(find $(DEPS_BASE) -mindepth 1 -maxdepth 1 -type d -print -quit 2>/dev/null)" ]; then \
+		echo "$(DEPS_BASE) has directories of boxes already; remove the old files by hand."; \
+		false; \
+	else \
+		rm -rf $(BUILD_BASE) $(DEPS_BASE) $(FILES_LIST_BASE) $(TARGET_BASE); \
+		find $(HOST_DIR)/bin -name '*-config' ! -name '*pkg-config' -delete 2>/dev/null; \
+		rm -f $(HOST_DIR)/.boxmodel; \
+		echo "Removed. Now 'make bootstrap'."; \
+	fi
+
+PHONY += old-layout-clean
 
 # 'git clean -fdx' leaves nested git repositories alone (only '-ffdx'
 # removes them); so make $(CROSS_BASE), $(HOST_DIR) and $(SOURCE_DIR) one
@@ -89,9 +108,7 @@ BOOTSTRAP += $(STAGING_DIR)
 BOOTSTRAP += $(IMAGE_DIR)
 BOOTSTRAP += $(UPDATE_DIR)
 # the feeds of the .ipk add-ons (package/pkg-ipk.mk)
-ifeq ($(NI_OPKG),y)
-  BOOTSTRAP += addons-dirs
-endif
+BOOTSTRAP += addons-dirs
 BOOTSTRAP += host-tools
 
 # target related
@@ -111,7 +128,6 @@ endif
 # -----------------------------------------------------------------------------
 
 bootstrap: $(BOOTSTRAP)
-	@touch $(BOXMODEL_STAMP)
 	@$(call draw_line);
 	@$(call SUCCESS,"Bootstrapped for $(TARGET_BOX) with $(NEUTRINO_FLAVOUR)")
 	@$(call draw_line);

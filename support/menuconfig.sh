@@ -301,7 +301,7 @@ menu_plugins() {
 # sets IMG_REQUIRED, IMG_PACKAGES, IMG_SKIP and IMG_OWN
 image_packages() {
 	local out
-	out=$(make -s BS_IGNORE_BOXMODEL_CHECK=y print-image-packages 2>/dev/null | tr -d '\r') || out=""
+	out=$(make -s print-image-packages 2>/dev/null | tr -d '\r') || out=""
 	IMG_REQUIRED=$(sed -n 's/^required: //p' <<< "$out")
 	IMG_PACKAGES=$(sed -n 's/^packages: //p' <<< "$out")
 	IMG_SKIP=$(sed -n 's/^skip: //p' <<< "$out")
