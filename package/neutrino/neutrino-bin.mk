@@ -37,7 +37,7 @@ NEUTRINO_BIN_INDIVIDUAL_HOOKS += NEUTRINO_BIN_INSTALL
 define NEUTRINO_BIN_ROOTFS
 	rm -rf $(ROOTFS_DIR)
 	$(INSTALL) -d $(ROOTFS_DIR)
-	tar -C $(TARGET_DIR) --exclude=./boot -cf - . | tar -C $(ROOTFS_DIR) -xf -
+	tar -C $(TARGET_DIR) --exclude='./boot/*' -cf - . | tar -C $(ROOTFS_DIR) -xf -
 	$(MAKE) rootfs-cleanup rootfs-strip rootfs-opkg-status
 	@$(call MESSAGE,"Stripped copy of $(TARGET_DIR): $(ROOTFS_DIR)")
 endef

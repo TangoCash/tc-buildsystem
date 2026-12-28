@@ -163,6 +163,12 @@ ROOTFS_IPK_ARCHS = $(BOXMODEL) $(NI_OPKG_GROUP) $(NI_OPKG_COMMON)
 # what changes with each image, which base-files leaves out
 # (package/base-files/base-files.mk): copied from TARGET_DIR
 ROOTFS_IPK_COPY = /.version $(sysconfdir)/image-version $(sysconfdir)/issue
+# directories of the skeleton (target-dir, make/buildsystem-bootstrap.mk) that
+# base-files has only when they are empty in TARGET_DIR: made here, as the
+# image may be without the package that has files there (/var/root, the home
+# of root), or no package has them (/boot, IPK_FILES_EXCLUDE; mdev mounts the
+# partition with the STARTUP files there)
+ROOTFS_IPK_DIRS = /boot $(addprefix $(localstatedir)/,bin etc/init.d keys root)
 
 ROOTFS_IPK_CONF = $(BUILD_DIR)/rootfs-opkg.conf
 
@@ -211,6 +217,9 @@ rootfs-ipk: target-finish host-opkg host-kmod host-fakeroot
 	$(call MESSAGE,"Installing $$(echo $$pkgs | wc -w) packages into the root filesystem"); \
 	$(ROOTFS_IPK_OPKG) install $$pkgs
 	$(if $(filter evo,$(IMAGE_GUI)),$(ROOTFS_START_EVO))
+	for d in $(ROOTFS_IPK_DIRS); do \
+		[ ! -d $(TARGET_DIR)$$d ] || $(INSTALL) -d $(ROOTFS_DIR)$$d || exit 1; \
+	done
 	rm -rf $(ROOTFS_DIR)$(ROOTFS_IPK_STATE_DIR)/lists $(ROOTFS_DIR)$(localstatedir)/cache/opkg \
 		$(ROOTFS_DIR)$(localstatedir)/lock/opkg.lock
 	@test -s $(ROOTFS_OPKG_STATUS_IPK) || \
