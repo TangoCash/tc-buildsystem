@@ -29,6 +29,7 @@ MAKEFLAGS += --no-print-directory
 
 include package/pkg-autotools.mk
 include package/pkg-cache.mk
+include package/pkg-cache-common.mk
 include package/pkg-cmake.mk
 include package/pkg-generic.mk
 include package/pkg-golang.mk

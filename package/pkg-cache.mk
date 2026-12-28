@@ -31,6 +31,9 @@
 # Not covered are libraries configure finds in TARGET_DIR without them
 # being dependencies.
 #
+# A package that is the same on all armboxes has one archive for them, and a
+# fingerprint without the box (package/pkg-cache-common.mk).
+#
 # What it put into HOST_DIR comes from its list $(FILES_LIST_DIR)/<pkg>.host-list
 # (TARGET_FILES_LIST in package/pkg-utils.mk).
 #
@@ -63,11 +66,10 @@ BS_IPK_CACHE_RESTORE ?= y
 
 # the cache, per box, apart from the feed: build/<pkg>.tar.gz and the
 # fingerprint it was built with, index/<pkg> (and content-image/ of pkg-ipk.mk)
-PKG_CACHE_DIR = $(CACHE_DIR)/$(IPK_ABI)/$(BOXMODEL)
-PKG_CACHE_ARCHIVE_DIR = $(PKG_CACHE_DIR)/build
-PKG_CACHE_INDEX_DIR = $(PKG_CACHE_DIR)/index
-pkg-cache-archive = $(PKG_CACHE_ARCHIVE_DIR)/$(1).tar.gz
-pkg-cache-index = $(PKG_CACHE_INDEX_DIR)/$(1)
+# (one for all armboxes, for packages that are the same on them:
+# package/pkg-cache-common.mk)
+pkg-cache-archive = $(call pkg-cache-dir,$(1))/build/$(1).tar.gz
+pkg-cache-index = $(call pkg-cache-dir,$(1))/index/$(1)
 
 # what the fingerprints were made of (<pkg>.inputs) and the fingerprints of
 # this make on the command line (<pkg>.fp), the packages built in hooks
@@ -109,7 +111,7 @@ PKG_CACHE_BUILD_VARIABLES = \
 # not its packages; its layout (box-images) only the kernel, which has it in
 # its own fingerprint
 PKG_CACHE_VARIABLES_IGNORE = BS_IPK_CACHE_RESTORE BS_JLEVEL BS_VERSION_GIT_EPOCH \
-	VERBOSE IPK_% PKG_CACHE_% BOXMODEL \
+	VERBOSE IPK_% PKG_CACHE_% BS_PKG_CACHE_COMMON BOXMODEL \
 	IMAGE_TYPE IMAGE_NEW IMAGE_SUMMARIZE PERSONALIZE \
 	IMAGE_LAYOUT BOX_IMAGES
 
@@ -239,8 +241,8 @@ $(if $(call pkg-cache-git,$(1)),git $(call pkg-cache-git-state,$(1)))
 $(if $(filter $(call pkg-cache-var,$(1),SITE_METHOD),curl),download $(call pkg-cache-curl-state,$(1)))
 files $(call pkg-cache-hash-files,$(call pkg-cache-pkg-files,$(1)))
 $(call pkg-cache-var,$(1),CACHE_INPUTS)
-global $(pkg-cache-global)
-$(foreach d,$(call pkg-cache-deps,$(1)),depends $(d) $(call pkg-cache-fp,$(d))$(sep))
+global $(if $(call pkg-cache-is-common,$(1)),$(pkg-cache-common-global),$(pkg-cache-global))
+$(foreach d,$(call pkg-cache-deps,$(1)),depends $(d) $(call pkg-cache-dep-fp,$(1),$(d))$(sep))
 endef
 
 pkg-cache-fp-new = $(strip \
@@ -272,7 +274,7 @@ pkg-cache-restorable = $(and $(pkg-cache-storable),$(filter $(BS_IPK_CACHE_RESTO
 	$(or $(filter $($(PKG)_CACHE),YES),$(filter-out $($(PKG)_KEEP_BUILD_DIR),YES)),\
 	$(filter-out $($(PKG)_CACHE),NO))
 pkg-cache-hit = $(and $(pkg-cache-restorable),$(shell \
-	test "$$(cat $(call pkg-cache-index,$(pkgname)) 2>/dev/null)" = "$(call pkg-cache-fp,$(pkgname))" && \
+	$(call pkg-cache-index-test,$(pkgname)) && \
 	test -f $(call pkg-cache-archive,$(pkgname)) && echo y))
 
 # Packages built in a hook: the package whose recipe runs a make passes its
@@ -333,11 +335,12 @@ define PKG_CACHE_STORE
 	$(call PKG_CACHE_IPK)
 	$(call PKG_CACHE_IPK_OVERWRITTEN)
 	$(if $(pkg-cache-storable),
-	$(Q)$(SUPPORT_DIR)/scripts/pkg-cache.sh store $(pkgname) $(call pkg-cache-fp,$(pkgname)) \
+	$(Q)$(PKG_CACHE_ENV) $(SUPPORT_DIR)/scripts/pkg-cache.sh store $(pkgname) "$(call pkg-cache-index-line,$(pkgname))" \
 		$(call pkg-cache-archive,$(pkgname)) $(call pkg-cache-index,$(pkgname)) \
 		$(TARGET_DIR) $(HOST_DIR) $(FILES_LIST_DIR) \
 		$(PKG_CACHE_WORK_DIR)/$(pkgname).nested || \
-		$(call WARNING,"$(pkgname) is not put into the cache; see above")))
+		$(call WARNING,"$(pkgname) is not put into the cache; see above")
+	$(call PKG_CACHE_NOTE_PACKED)))
 endef
 
 # Dependencies only for building, made in BUILD_DIR and not installed (the
@@ -353,12 +356,12 @@ define PKG_CACHE_RESTORE # (control-flag(s))
 	@$(call MESSAGE,"Resolving dependencies for $(pkgname)")
 	+$(MAKE) $(filter-out $(PKG_CACHE_BUILD_ONLY),$($(PKG)_DEPENDENCIES)))
 	@$(call MESSAGE,"Restoring $(pkgname) from the cache")
-	$(Q)$(SUPPORT_DIR)/scripts/pkg-cache.sh restore $(pkgname) $(call pkg-cache-archive,$(pkgname)) \
+	$(Q)$(PKG_CACHE_ENV) $(SUPPORT_DIR)/scripts/pkg-cache.sh restore $(pkgname) $(call pkg-cache-archive,$(pkgname)) \
 		$(TARGET_DIR) $(HOST_DIR) $(FILES_LIST_DIR)
 	$(call TARGET_FILES_LIST,restored)
 	$(Q)nested=$$($(SUPPORT_DIR)/scripts/pkg-cache.sh nested $(call pkg-cache-archive,$(pkgname))); \
 		if [ -n "$$nested" ]; then $(MAKE) $$nested || exit 1; fi
-	$(if $(wildcard $(CACHE_DIR)/$(IPK_ABI)/*/content-image/$(pkgname)),,$(call PKG_CACHE_IPK))
+	$(if $(call pkg-cache-ipk-current,$(pkgname)),,$(call PKG_CACHE_IPK)$(sep)$(call PKG_CACHE_NOTE_PACKED))
 	$(call PKG_CACHE_IPK_OVERWRITTEN)
 	$(call PKG_CACHE_NOTE_NESTED)
 	$(Q)$(if $(filter $(1),$(PKG_NO_TOUCH)),,$(call TOUCH))

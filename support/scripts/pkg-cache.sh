@@ -19,6 +19,11 @@
 # are made with their mode. Files for HOST_DIR are put back as they are.
 #
 # nested prints the packages PKG built in hooks.
+#
+# PKG_CACHE_PATHS in the environment has the directories of the box
+# (TARGET_DIR, the build directory, the toolchain). store notes them in
+# meta/paths; when restore is for another box (package/pkg-cache-common.mk),
+# text files get its paths in place of those.
 
 LC_ALL=C
 set -o pipefail
@@ -60,6 +65,7 @@ store()
 	[ -f "$listdir/$pkg.target-overwrites" ] && cp "$listdir/$pkg.target-overwrites" "$tmp/meta/overwrites"
 	[ -s "$nested" ] && sort -u "$nested" > "$tmp/meta/nested"
 	echo "$fp" > "$tmp/meta/fingerprint"
+	[ -n "$PKG_CACHE_PATHS" ] && printf '%s\n' $PKG_CACHE_PATHS > "$tmp/meta/paths"
 
 	{
 		sed 's,^\.,target,' "$tmp/target.list"
@@ -88,6 +94,29 @@ owner() # listdir pkg path
 	done
 }
 
+# the paths of this box in the text files of an unpacked archive
+relocate()
+{
+	local -a old new files
+	local i script=
+	[ -f "$tmp/meta/paths" ] && [ -n "$PKG_CACHE_PATHS" ] || return 0
+	mapfile -t old < "$tmp/meta/paths"
+	read -r -a new <<< "$PKG_CACHE_PATHS"
+	[ ${#old[@]} -eq ${#new[@]} ] || die "meta/paths does not fit PKG_CACHE_PATHS"
+	: > "$tmp/paths"
+	for i in "${!old[@]}"; do
+		[ "${old[i]}" != "${new[i]}" ] || continue
+		printf '%s\n' "${old[i]}" >> "$tmp/paths"
+		script+="s|${old[i]//./\\.}|${new[i]}|g;"
+	done
+	[ -n "$script" ] || return 0
+	for i in target host; do
+		[ -d "$tmp/$i" ] || continue
+		mapfile -d '' -t files < <(grep -rIlZF -f "$tmp/paths" "$tmp/$i")
+		[ ${#files[@]} -eq 0 ] || sed -i "$script" "${files[@]}" || exit 1
+	done
+}
+
 restore()
 {
 	local pkg=$1 archive=$2 tdir=$3 hdir=$4 listdir=$5
@@ -96,6 +125,7 @@ restore()
 	# next to the archive, not in /tmp, which may be small
 	tmp=$(mktemp -d "${archive%/*}/.restore.XXXXXX") || exit 1
 	tar -C "$tmp" -xpzf "$archive" || exit 1
+	relocate
 	: > "$tmp/copy"
 	: > "$tmp/dirs"
 

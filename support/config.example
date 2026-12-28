@@ -154,6 +154,14 @@ MAINTAINER = $(shell whoami)
 # of the steps of building: make clean image BS_IPK_CACHE_RESTORE=n)
 #BS_IPK_CACHE_RESTORE = n
 
+# The armboxes share the archives of the packages that are the same on all of
+# them (.pkg-cache/<abi>/armbox/, package/pkg-cache-common.mk): built for one
+# box, unpacked for the others. A box with an older kernel builds them once
+# more, as the kernel headers must not be newer than the kernel; so build the
+# box with the oldest kernel first. 'make print-pkg-cache-common' lists what
+# is shared. Archives for each box alone:
+#BS_PKG_CACHE_COMMON = n
+
 # -----------------------------------------------------------------------------
 
 # add own packages to image

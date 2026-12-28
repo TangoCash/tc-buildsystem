@@ -113,8 +113,10 @@ auf; zum Wechsel auf eine andere Box ist kein `make clean` nötig.
 
 Jedes Paket wird nach dem Bauen als .ipk gepackt (`staging/pkg-image`, die
 Add-ons in `staging/pkg-addons`) und in `.pkg-cache` abgelegt; unverändert
-wird es nach `make clean` von dort ausgepackt statt neu gebaut. Den Cache
-aller Boxen löscht
+wird es nach `make clean` von dort ausgepackt statt neu gebaut. Pakete, die
+auf allen Armboxen gleich sind, liegen dort nur einmal (`armbox`) und werden
+auch für die anderen Armboxen ausgepackt; welche das sind, zeigt
+`make print-pkg-cache-common`. Den Cache aller Boxen löscht
 ```bash
 make pkg-cache-clean
 ```
