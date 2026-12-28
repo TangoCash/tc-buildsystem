@@ -239,7 +239,7 @@ endef
 
 # fixes for new compilers and binutils, as kernel-fixups.bbclass of oe-alliance
 define LINUX_FIXUPS
-	$(SHELL) $(PKG_FILES_DIR)/kernel-fixups.sh $(BUILD_DIR)/$(KERNEL_DIR)
+	$(CONFIG_SHELL) $(PKG_FILES_DIR)/kernel-fixups.sh $(BUILD_DIR)/$(KERNEL_DIR)
 endef
 
 # -----------------------------------------------------------------------------
