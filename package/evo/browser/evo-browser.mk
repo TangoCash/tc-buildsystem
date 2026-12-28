@@ -43,6 +43,8 @@ evo-browser: | $(TARGET_DIR)
 # wpe-browser, WPE WebKit with the libraries it links
 EVO_BROWSER_IPK_GROUP = COMMON
 EVO_BROWSER_IPK_DEPENDENCIES = wpe-browser
-evo-browser-ipk: wpe-browser-ipk
+# an image that has wpe-browser needs no add-on of it (package/pkg-ipk.mk
+# refuses to pack one)
+evo-browser-ipk: $(if $(wildcard $(ROOTFS_DIR)$(bindir)/wpe-browser),,wpe-browser-ipk)
 EVO_BROWSER_IPK_VERSION = $(EVO_IPK_VERSION)
 EVO_BROWSER_IPK_DESCRIPTION = evo's browser (WPE WebKit)

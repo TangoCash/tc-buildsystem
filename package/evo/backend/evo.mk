@@ -118,11 +118,14 @@ evo: | $(TARGET_DIR)
 EVO_IPK_GROUP = COMMON
 EVO_IPK_DEPENDENCIES = evo-browser, evo-grab
 evo-ipk: evo-browser-ipk evo-grab-ipk
+# evo first: it counts the build, and the version of the add-ons is read when
+# their recipes are expanded
+evo-ipk evo-browser-ipk evo-grab-ipk: evo
 
 # YY.MM.build of the last build (/usr/share/evo/version)
 EVO_INSTALLED_VERSION = $(shell awk 'NF > 1 { print $$1 }' $(TARGET_datadir)/evo/version 2>/dev/null)
-# evo-browser and evo-grab are packed before evo is installed: the last build
-# of the counter then
+# evo-browser and evo-grab are packed for the image before evo is installed:
+# the last build of the counter then
 EVO_IPK_VERSION = $(or $(EVO_INSTALLED_VERSION),$(shell awk 'NF > 1 { print $$1 "." $$2 }' $(EVO_BUILD_COUNTER) 2>/dev/null),0)
 EVO_IPK_SECTION = neutrino-plugin
 EVO_IPK_DESCRIPTION = evo, a receiver interface in place of neutrino
