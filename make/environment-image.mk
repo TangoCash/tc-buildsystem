@@ -120,6 +120,14 @@ endif
 IMAGE_SITE = $(NI_SERVER)/$(NI_SUBDIR)
 IMAGE_MD5FILE = $(IMAGE_SNAPSHOT)-$(IMAGE_SUFFIX)$(IMAGE_GUI_TAG).txt
 
+# where 'make nightlies' (make/ni.mk) puts the images and the opkg feeds on
+# the server: the images below NI_SUBDIR, a copy of them in BACKUP_DIR, the
+# feeds pkg-addons and pkg-image (as in STAGING_DIR) below PKG_FEED_DIR,
+# which is BS_PACKAGE_OPKG_FEED_URL
+DIST_DIR     ?= $${HOME}/$(NI_SUBDIR)
+BACKUP_DIR   ?= $(DIST_DIR)/backup/$(shell date +%Y%m%d)
+PKG_FEED_DIR ?= $${HOME}/pkg-feed
+
 # layout of the image: the hd5x boxes may choose (config.local or the command
 # line set IMAGE_LAYOUT = single or subdirboot), the hd6x and multibox boxes
 # always boot from a subdirectory, the others know only a single image
