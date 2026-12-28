@@ -1,0 +1,5 @@
+#!/bin/sh
+# evo goes: the box starts neutrino again (start_neutrino keeps its check,
+# which looks for /etc/init.d/start_evo too)
+rm -f $IPKG_INSTROOT/var/etc/.evo
+exit 0

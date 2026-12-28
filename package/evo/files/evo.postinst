@@ -1,0 +1,40 @@
+#!/bin/sh
+
+# postinst of the add-on, and postinstall.sh of evo-update.
+#
+# start_neutrino starts evo when /var/etc/.evo exists. Images without evo
+# lack that check: it goes in at the top of the start loop, as
+# package/neutrino/files/start_neutrino has it. Written as a new file and
+# renamed: the running start_neutrino keeps reading the old one.
+SN=$IPKG_INSTROOT/etc/init.d/start_neutrino
+if [ -f $SN ] && ! grep -q '/var/etc/\.evo' $SN; then
+	if grep -q '^while true; do$' $SN; then
+		awk '
+			{ print }
+			/^while true; do$/ && !done {
+				print "\t# evo instead of neutrino (package/evo: /etc/init.d/start_evo), chosen"
+				print "\t# with /var/etc/.evo; checked before each start, so a restart of"
+				print "\t# neutrino switches over too"
+				print "\tif [ -e /var/etc/.evo ] && [ -x /etc/init.d/start_evo ]; then"
+				print "\t\tLOGINFO \"/var/etc/.evo: starting evo instead of neutrino\""
+				print "\t\texec /etc/init.d/start_evo"
+				print "\tfi"
+				print ""
+				done = 1
+			}
+		' $SN > $SN.evo && chmod 755 $SN.evo && mv -f $SN.evo $SN &&
+			echo "evo-update: $SN starts evo with /var/etc/.evo (from the next start of $SN, e.g. after a reboot)"
+		rm -f $SN.evo
+	else
+		echo "evo-update: $SN has no start loop 'while true; do', not changed: evo has to be started by hand"
+	fi
+fi
+
+# the GL driver under the names WebKit opens, where a Broadcom image lacks
+# them (as package/wpe-browser/files/gl-links.sh)
+for l in libEGL.so.1 libGLESv2.so.2; do
+	if [ ! -e $IPKG_INSTROOT/usr/lib/$l ] && [ -e $IPKG_INSTROOT/usr/lib/libv3ddriver.so ]; then
+		ln -sf libv3ddriver.so $IPKG_INSTROOT/usr/lib/$l
+	fi
+done
+exit 0

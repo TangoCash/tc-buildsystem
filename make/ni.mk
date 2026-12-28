@@ -8,7 +8,9 @@
 # list here; BS_PACKAGES_OWN in config.local adds packages of your own,
 # BS_PACKAGES_SKIP leaves some out, but not those of IMAGE_REQUIRED;
 # 'make print-image-packages' lists them (menuconfig).
-IMAGE_REQUIRED = kernel blobs neutrino busybox sysvinit opkg autofs sysconfdir init-scripts
+# The interface (IMAGE_GUI, make/environment-image.mk): neutrino, evo or both.
+IMAGE_GUI_PACKAGES = $(if $(filter evo,$(IMAGE_GUI)),evo,neutrino $(if $(filter dual,$(IMAGE_GUI)),evo))
+IMAGE_REQUIRED = kernel blobs $(IMAGE_GUI_PACKAGES) busybox sysvinit opkg autofs sysconfdir init-scripts
 
 IMAGE_PACKAGES =
 IMAGE_PACKAGES += kernel
@@ -22,7 +24,7 @@ ifeq ($(BOXSERIES),hd6x)
 IMAGE_PACKAGES += hd6x-mali-drivers
 endif
 IMAGE_PACKAGES += blobs
-IMAGE_PACKAGES += neutrino
+IMAGE_PACKAGES += $(IMAGE_GUI_PACKAGES)
 IMAGE_PACKAGES += neutrino-plugins
 IMAGE_PACKAGES += doscam-webif-skin
 IMAGE_PACKAGES += logo-addon
@@ -118,11 +120,21 @@ IMAGE_PACKAGES += autofs
 IMAGE_PACKAGES += sysconfdir
 IMAGE_PACKAGES += init-scripts
 
+# an image with evo alone goes without what belongs to neutrino
+ifeq ($(IMAGE_GUI),evo)
+IMAGE_PACKAGES := $(filter-out $(EVO_IMAGE_WITHOUT),$(IMAGE_PACKAGES))
+endif
+
 IMAGE_BUILD = $(filter-out $(filter-out $(IMAGE_REQUIRED),$(BS_PACKAGES_SKIP)),$(IMAGE_PACKAGES)) $(BS_PACKAGES_OWN)
 
 image \
 ni-image:
 	@echo "starting 'make $(@)' build with "$(PARALLEL_JOBS)" threads!"
+ifneq ($(filter $(IMAGE_GUI),evo dual),)
+  ifneq ($(BOXTYPE),armbox)
+	@echo "evo runs on the armboxes only, not on $(BOXMODEL)"; false
+  endif
+endif
 	$(foreach p,$(IMAGE_BUILD),$(MAKE) $(p)$(sep))
 ifeq ($(PERSONALIZE),yes)
 	$(MAKE) personalize

@@ -29,10 +29,45 @@ IMAGE_DATE = $(call lazy-once,IMAGE_DATE,$$(shell date +%Y%m%d%H%M))
 # onto the box gives them to root, whose they are there
 TAR_ROOT_OWNER = --owner=0 --group=0 --numeric-owner
 
-# Image names; the neutrino of a flavour goes behind the suffix
+# The interface of the image, by what is named beside 'image':
+#   make image                     neutrino
+#   make evo image                 evo: evo alone, without neutrino
+#   make neutrino evo-dual image   dual: neutrino, and evo to switch to
+# (package/evo/image/evo-image.mk). It is handed on to every make below this
+# one; empty without an image target: 'make rootfs' takes TARGET_DIR as it is.
+ifeq ($(origin IMAGE_GUI),undefined)
+  ifneq ($(filter image %-image images %-images,$(MAKECMDGOALS)),)
+    ifneq ($(filter evo-dual,$(MAKECMDGOALS)),)
+      IMAGE_GUI = dual
+    else ifneq ($(filter evo,$(MAKECMDGOALS)),)
+      IMAGE_GUI = $(if $(filter neutrino,$(MAKECMDGOALS)),dual,evo)
+    else
+      IMAGE_GUI = neutrino
+    endif
+  endif
+endif
+ifneq ($(filter-out neutrino evo dual,$(IMAGE_GUI)),)
+  $(error IMAGE_GUI = $(IMAGE_GUI) is not possible; it is neutrino, evo or dual)
+endif
+export IMAGE_GUI
+
+# what the names and descriptions of an image tell about its interface
+ifeq ($(IMAGE_GUI),evo)
+  IMAGE_GUI_TAG  = -evo
+  IMAGE_GUI_DESC = [evo]
+  IMAGE_DIR     := $(STAGING_DIR)/images/evo
+else ifeq ($(IMAGE_GUI),dual)
+  IMAGE_GUI_TAG  = $(NEUTRINO_FLAVOUR_TAG)-evo
+  IMAGE_GUI_DESC = $(NEUTRINO_FLAVOUR_DESC)[evo]
+else
+  IMAGE_GUI_TAG  = $(NEUTRINO_FLAVOUR_TAG)
+  IMAGE_GUI_DESC = $(NEUTRINO_FLAVOUR_DESC)
+endif
+
+# Image names; the interface goes behind the suffix
 IMAGE_PREFIX = ni$(IMAGE_VERSION_MAJOR)$(IMAGE_VERSION_MINOR)-$(IMAGE_DATE)
 IMAGE_SUFFIX = $(BOXTYPE_SC)-$(BOXMODEL)
-IMAGE_NAME   = $(IMAGE_PREFIX)-$(IMAGE_SUFFIX)$(NEUTRINO_FLAVOUR_TAG)
+IMAGE_NAME   = $(IMAGE_PREFIX)-$(IMAGE_SUFFIX)$(IMAGE_GUI_TAG)
 
 # Image type
 # Release    = 0
@@ -77,13 +112,13 @@ ifeq ($(BUILD_DOW)-$(IMAGE_SNAPSHOT),6-nightly)
 endif
 
 ifeq ($(BOXTYPE),$(filter $(BOXTYPE),coolstream))
-  IMAGE_DESC ="$(BOXNAME) [$(IMAGE_SUFFIX)][$(BOXSERIES)]$(NEUTRINO_FLAVOUR_DESC) $(shell echo $(BUILD_DAY) $(IMAGE_SNAPSHOT) | sed 's/.*/\u&/')"
+  IMAGE_DESC ="$(BOXNAME) [$(IMAGE_SUFFIX)][$(BOXSERIES)]$(IMAGE_GUI_DESC) $(shell echo $(BUILD_DAY) $(IMAGE_SNAPSHOT) | sed 's/.*/\u&/')"
 else
-  IMAGE_DESC ="$(BOXNAME) [$(IMAGE_SUFFIX)]$(NEUTRINO_FLAVOUR_DESC) $(shell echo $(BUILD_DAY) $(IMAGE_SNAPSHOT) | sed 's/.*/\u&/')"
+  IMAGE_DESC ="$(BOXNAME) [$(IMAGE_SUFFIX)]$(IMAGE_GUI_DESC) $(shell echo $(BUILD_DAY) $(IMAGE_SNAPSHOT) | sed 's/.*/\u&/')"
 endif
 
 IMAGE_SITE = $(NI_SERVER)/$(NI_SUBDIR)
-IMAGE_MD5FILE = $(IMAGE_SNAPSHOT)-$(IMAGE_SUFFIX)$(NEUTRINO_FLAVOUR_TAG).txt
+IMAGE_MD5FILE = $(IMAGE_SNAPSHOT)-$(IMAGE_SUFFIX)$(IMAGE_GUI_TAG).txt
 
 # layout of the image: the hd5x boxes may choose (config.local or the command
 # line set IMAGE_LAYOUT = single or subdirboot), the hd6x and multibox boxes

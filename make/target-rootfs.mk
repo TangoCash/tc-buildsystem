@@ -21,7 +21,7 @@ $(TARGET_DIR)/.version: | $(TARGET_DIR)
 	test -n "$(IPK_ABI)" || \
 		{ echo "cannot tell the gcc and C library version of $(TARGET_CC)"; exit 1; }
 	echo "distro=NI"							 > $(@)
-	echo "imagename=NI \o/ Neutrino-Image$(if $(NEUTRINO_FLAVOUR_DESC), $(NEUTRINO_FLAVOUR_DESC))" >> $(@)
+	echo "imagename=NI \o/ $(if $(filter evo,$(IMAGE_GUI)),eVo-Image,Neutrino-Image$(if $(IMAGE_GUI_DESC), $(IMAGE_GUI_DESC)))" >> $(@)
 	echo "imagedescription=$(IMAGE_DESC)"					>> $(@)
 	echo "imageversion=$(IMAGE_VERSION)"					>> $(@)
 	echo "version=$(IMAGE_VERSION_STRING)"			 		>> $(@)
@@ -37,10 +37,15 @@ endif
 	echo "ipk-abi=$(IPK_ABI)"						>> $(@)
 # Image info shows gui as GUI;
 # neutrino and libstb-hal tell which of their states the image holds
-ifneq ($(BS_PACKAGE_NEUTRINO_FLAVOUR),ni)
+ifeq ($(IMAGE_GUI),evo)
+	echo "gui=evo $(EVO_INSTALLED_VERSION)"					>> $(@)
+else ifneq ($(BS_PACKAGE_NEUTRINO_FLAVOUR),ni)
 	echo "gui=$(NEUTRINO_FLAVOUR) $$(git -C $(SOURCE_DIR)/$(NEUTRINO_FLAVOUR) describe --always --tags)"	>> $(@)
 	echo "neutrino=$(NEUTRINO_FLAVOUR) $$(git -C $(SOURCE_DIR)/$(NEUTRINO_FLAVOUR) describe --always --long --tags)"	>> $(@)
 	echo "libstb-hal=$(LIBSTB_HAL_FLAVOUR) $$(git -C $(SOURCE_DIR)/$(LIBSTB_HAL_FLAVOUR) describe --always --long --tags)"	>> $(@)
+endif
+ifeq ($(IMAGE_GUI),dual)
+	echo "evo=evo $(EVO_INSTALLED_VERSION)"					>> $(@)
 endif
 
 # -----------------------------------------------------------------------------
@@ -90,7 +95,7 @@ e2-multiboot: .version | $(TARGET_DIR)
 	echo -e "#!/bin/sh\necho Nope!" > $(TARGET_bindir)/enigma2
 	chmod 0755 $(TARGET_bindir)/enigma2
 	#
-	echo -e "NI $(IMAGE_VERSION)$(if $(NEUTRINO_FLAVOUR_DESC), $(NEUTRINO_FLAVOUR_DESC)) \\\n \\\l\n" > $(TARGET_sysconfdir)/issue
+	echo -e "NI $(IMAGE_VERSION)$(if $(IMAGE_GUI_DESC), $(IMAGE_GUI_DESC)) \\\n \\\l\n" > $(TARGET_sysconfdir)/issue
 	#
 	$(INSTALL) -d $(TARGET_datadir)
 	touch $(TARGET_datadir)/bootlogo.mvi
@@ -147,6 +152,10 @@ $(ROOTFS_DIR): | $(TARGET_DIR)
 # and libc and base-files (what no package installs, packed here). What
 # TARGET_DIR has but the root filesystem not is listed in
 # $(ROOTFS_IPK_MISSING).
+#
+# An image of neutrino or of evo alone (IMAGE_GUI, make/environment-image.mk)
+# goes without the packages of the other, which TARGET_DIR may have too
+# (ROOTFS_WITHOUT, package/evo/image/evo-image.mk).
 
 # the feeds of the box, its group and all armboxes, as on the box
 # (package/opkg/opkg.mk)
@@ -197,9 +206,11 @@ rootfs-ipk: target-finish host-opkg host-kmod host-fakeroot
 	built=$$(cd $(FILES_LIST_DIR) && ls *.target-list | sed 's/\.target-list$$//' | sort -u); \
 	avail=$$(for a in $(ROOTFS_IPK_ARCHS); do \
 		sed -n 's/^Package: //p' $(PACKAGES_DIR)/$(IPK_ABI)/$$a/Packages; done | sort -u); \
-	pkgs=$$(printf '%s\n' $$built $$avail | sort | uniq -d); \
+	pkgs=$$(printf '%s\n' $$built $$avail | sort | uniq -d \
+		| grep -vxE '$(subst $(space),|,$(subst %,.*,$(strip $(ROOTFS_WITHOUT))))'); \
 	$(call MESSAGE,"Installing $$(echo $$pkgs | wc -w) packages into the root filesystem"); \
 	$(ROOTFS_IPK_OPKG) install $$pkgs
+	$(if $(filter evo,$(IMAGE_GUI)),$(ROOTFS_START_EVO))
 	rm -rf $(ROOTFS_DIR)$(ROOTFS_IPK_STATE_DIR)/lists $(ROOTFS_DIR)$(localstatedir)/cache/opkg \
 		$(ROOTFS_DIR)$(localstatedir)/lock/opkg.lock
 	@test -s $(ROOTFS_OPKG_STATUS_IPK) || \

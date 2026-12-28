@@ -1,0 +1,7 @@
+#!/bin/sh
+# not while evo runs: the box would be left without an interface
+if pidof evod > /dev/null; then
+	echo "evo is running; switch to neutrino first"
+	exit 1
+fi
+exit 0
