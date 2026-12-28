@@ -30,14 +30,14 @@ NEUTRINO_BIN_INDIVIDUAL_HOOKS += NEUTRINO_BIN_INSTALL
 # leaves a clean, stripped copy of it in $(ROOTFS_DIR) ($(BUILD_DIR)/rootfs,
 # or its linuxrootfs1 with IMAGE_LAYOUT=subdirboot). Unlike 'make rootfs' it
 # is a copy, not installed of the .ipk: it has neutrino as built now. Without
-# the images of the kernel (/boot), then rootfs-cleanup, rootfs-strip (no
+# the images of the kernel (KERNEL_BOOT_DIR), then rootfs-cleanup, rootfs-strip (no
 # strip with DEBUG=yes),
 # rootfs-opkg-status (the image as ni-image, which the .ipk add-ons are
 # packed against: without it, they would take the image's libraries along)
 define NEUTRINO_BIN_ROOTFS
 	rm -rf $(ROOTFS_DIR)
 	$(INSTALL) -d $(ROOTFS_DIR)
-	tar -C $(TARGET_DIR) --exclude='./boot/*' -cf - . | tar -C $(ROOTFS_DIR) -xf -
+	tar -C $(TARGET_DIR) --exclude=./.kernel -cf - . | tar -C $(ROOTFS_DIR) -xf -
 	$(MAKE) rootfs-cleanup rootfs-strip rootfs-opkg-status
 	@$(call MESSAGE,"Stripped copy of $(TARGET_DIR): $(ROOTFS_DIR)")
 endef

@@ -166,9 +166,8 @@ ROOTFS_IPK_COPY = /.version $(sysconfdir)/image-version $(sysconfdir)/issue
 # directories of the skeleton (target-dir, make/buildsystem-bootstrap.mk) that
 # base-files has only when they are empty in TARGET_DIR: made here, as the
 # image may be without the package that has files there (/var/root, the home
-# of root), or no package has them (/boot, IPK_FILES_EXCLUDE; mdev mounts the
-# partition with the STARTUP files there)
-ROOTFS_IPK_DIRS = /boot $(addprefix $(localstatedir)/,bin etc/init.d keys root)
+# of root)
+ROOTFS_IPK_DIRS = $(addprefix $(localstatedir)/,bin etc/init.d keys root)
 
 ROOTFS_IPK_CONF = $(BUILD_DIR)/rootfs-opkg.conf
 
