@@ -29,7 +29,7 @@
 # builds the package anew, and its archive then serves all.
 #
 # Text files with the paths of the box it was built for (.la, .pc,
-# the config scripts in HOST_DIR) get those of the other box when they are unpacked
+# the config scripts in HOST_BOXMODEL_DIR) get those of the other box when they are unpacked
 # (support/scripts/pkg-cache.sh). The RPATH of the binaries keeps the path; it
 # is not there on the box, and on the build host -rpath-link comes first.
 #
@@ -103,8 +103,9 @@ PKG_CACHE_COMMON_PACKAGES = \
 pkg-cache-makefiles = $(foreach f,$(call pkg-cache-pkg-files,$(1)),\
 	$(if $(filter %.mk,$(f)),$(f),$(wildcard $(f)/*.mk $(f)/*/*.mk)))
 
+# HOST_BOXMODEL_DIR has the config scripts, on every box alike
 pkg-cache-names-box = $(strip $(foreach f,$(call pkg-cache-makefiles,$(1)),\
-	$(eval PKG_CACHE_TEXT := $$(file <$(f)))\
+	$(eval PKG_CACHE_TEXT := $$(subst HOST_BOXMODEL_DIR,,$$(file <$(f))))\
 	$(foreach v,$(PKG_CACHE_BOX_VARIABLES),$(findstring $(v),$(PKG_CACHE_TEXT)))))
 
 # y for a common package; host packages are built once for all boxes anyway
@@ -121,8 +122,9 @@ pkg-cache-is-common = $(if $(filter $(origin PKG_CACHE_IS_COMMON_$(1)),undefined
 # -----------------------------------------------------------------------------
 
 # the paths of the box as placeholders; BUILD_DIR and CROSS_DIR have the
-# kernel version in them
-pkg-cache-no-paths = $(subst $(TARGET_DIR),@TARGET_DIR@,$(subst $(BUILD_DIR),@BUILD_DIR@,$(subst $(CROSS_DIR),@CROSS_DIR@,$(1))))
+# kernel version in them; HOST_BOXMODEL_DIR counts as HOST_DIR
+pkg-cache-no-paths = $(subst $(HOST_BOXMODEL_DIR),$(HOST_DIR),$(call pkg-cache-no-target-paths,$(1)))
+pkg-cache-no-target-paths = $(subst $(TARGET_DIR),@TARGET_DIR@,$(subst $(BUILD_DIR),@BUILD_DIR@,$(subst $(CROSS_DIR),@CROSS_DIR@,$(1))))
 
 PKG_CACHE_BUILD_VARIABLES_BOX = BOXSERIES BOXFAMILY modulesdir
 
@@ -168,7 +170,7 @@ pkg-cache-index-test = { read -r fp kernel < $(call pkg-cache-index,$(1)); } 2>/
 	$(if $(call pkg-cache-is-common,$(1)),&& test -n "$$kernel" && printf '%s\n' "$$kernel" "$(KERNEL_VERSION)" | sort -V -C)
 
 # the paths of the box, for pkg-cache.sh
-PKG_CACHE_ENV = PKG_CACHE_PATHS="$(TARGET_DIR) $(BUILD_DIR) $(CROSS_DIR)"
+PKG_CACHE_ENV = PKG_CACHE_PATHS="$(TARGET_DIR) $(BUILD_DIR) $(CROSS_DIR) $(HOST_BOXMODEL_DIR)"
 
 # The .ipk of a common package: another box may have built it anew since this
 # one packed it. A note says of which archive the .ipk in the feed is.
