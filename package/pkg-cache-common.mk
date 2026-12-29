@@ -123,8 +123,9 @@ pkg-cache-is-common = $(if $(filter $(origin PKG_CACHE_IS_COMMON_$(1)),undefined
 
 # the paths of the box as placeholders; BUILD_DIR and CROSS_DIR have the
 # kernel version in them; HOST_BOXMODEL_DIR counts as HOST_DIR
+# TARGET_DIR first, it is in BUILD_DIR
 pkg-cache-no-paths = $(subst $(HOST_BOXMODEL_DIR),$(HOST_DIR),$(call pkg-cache-no-target-paths,$(1)))
-pkg-cache-no-target-paths = $(subst $(TARGET_DIR),@TARGET_DIR@,$(subst $(BUILD_DIR),@BUILD_DIR@,$(subst $(CROSS_DIR),@CROSS_DIR@,$(1))))
+pkg-cache-no-target-paths = $(subst $(CROSS_DIR),@CROSS_DIR@,$(subst $(BUILD_DIR),@BUILD_DIR@,$(subst $(TARGET_DIR),@TARGET_DIR@,$(1))))
 
 PKG_CACHE_BUILD_VARIABLES_BOX = BOXSERIES BOXFAMILY modulesdir
 
