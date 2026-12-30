@@ -6,6 +6,10 @@
 
 NEUTRINO_BIN_DEPENDENCIES = libstb-hal-clean neutrino-clean
 
+# always built: the sources of neutrino and libstb-hal are not in its
+# fingerprint, the cache would hand out the binary of older ones
+NEUTRINO_BIN_CACHE = NO
+
 # What neutrino needs first, without the variables below: they are in the
 # fingerprint of all packages built with them (package/pkg-cache.mk). neutrino
 # itself is always built, the binary comes from its build directory; it gets
@@ -34,11 +38,13 @@ NEUTRINO_BIN_INDIVIDUAL_HOOKS += NEUTRINO_BIN_INSTALL
 # strip with DEBUG=yes),
 # rootfs-opkg-status (the image as ni-image, which the .ipk add-ons are
 # packed against: without it, they would take the image's libraries along)
+# -o: ROOTFS_DIR is phony, they would make it anew of the .ipk, with the
+# neutrino packed before
 define NEUTRINO_BIN_ROOTFS
 	rm -rf $(ROOTFS_DIR)
 	$(INSTALL) -d $(ROOTFS_DIR)
 	tar -C $(TARGET_DIR) --exclude=./.kernel -cf - . | tar -C $(ROOTFS_DIR) -xf -
-	$(MAKE) rootfs-cleanup rootfs-strip rootfs-opkg-status
+	$(MAKE) -o $(ROOTFS_DIR) rootfs-cleanup rootfs-strip rootfs-opkg-status
 	@$(call MESSAGE,"Stripped copy of $(TARGET_DIR): $(ROOTFS_DIR)")
 endef
 NEUTRINO_BIN_TARGET_FINALIZE_HOOKS += NEUTRINO_BIN_ROOTFS
