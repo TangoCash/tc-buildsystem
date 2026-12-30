@@ -60,7 +60,7 @@ IMAGE_PACKAGES += wpa_supplicant
 IMAGE_PACKAGES += wget
 IMAGE_PACKAGES += streamripper
 IMAGE_PACKAGES += lua-cjson
-ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd2 hd5x hd6x vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse edision4k vuduo))
+ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd2 hd5x hd6x edision4k vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse vuduo))
 IMAGE_PACKAGES += channellogos
 IMAGE_PACKAGES += fart
 IMAGE_PACKAGES += sl
@@ -81,7 +81,7 @@ IMAGE_PACKAGES += mc
 IMAGE_PACKAGES += dvbsnoop
 IMAGE_PACKAGES += dvb-apps
   endif
-  ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse edision4k vuduo))
+  ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x edision4k vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse vuduo))
 IMAGE_PACKAGES += irqbalance
 IMAGE_PACKAGES += udpxy
 IMAGE_PACKAGES += evtest
@@ -151,19 +151,21 @@ print-image-packages:
 
 # -----------------------------------------------------------------------------
 
+# the boxes by their kernel, the oldest first
 IMAGES_BOXMODELS =
 ifneq ($(DEBUG),yes)
-  IMAGES_BOXMODELS += nevis
+  IMAGES_BOXMODELS += nevis				# 2.6.34.13
 endif
-IMAGES_BOXMODELS += apollo kronos kronos_v2
-IMAGES_BOXMODELS += hd51 bre2ze4k h7
-IMAGES_BOXMODELS += e4hdultra protek4k
-IMAGES_BOXMODELS += hd60 hd61 multibox multiboxse
-IMAGES_BOXMODELS += osmini4k osmio4k osmio4kplus
+IMAGES_BOXMODELS += apollo kronos kronos_v2		# 3.10.93
 ifeq ($(BUILD_DAY),saturday)
-  IMAGES_BOXMODELS += vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse
-  #IMAGES_BOXMODELS += vuduo
+  IMAGES_BOXMODELS += vusolo4k vuultimo4k vuuno4k	# 3.14.28
+  IMAGES_BOXMODELS += vuzero4k vuuno4kse		# 4.1.20
+  IMAGES_BOXMODELS += vuduo4k vuduo4kse			# 4.1.45
 endif
+IMAGES_BOXMODELS += hd60 hd61 multibox multiboxse	# 4.4.176
+IMAGES_BOXMODELS += hd51 bre2ze4k h7			# 4.10.12
+IMAGES_BOXMODELS += e4hdultra protek4k			# 4.10.12
+IMAGES_BOXMODELS += osmini4k osmio4k osmio4kplus	# 5.15.0
 
 images \
 ni-images:
@@ -218,11 +220,11 @@ nightly-distribute:
 	$(MAKE) boxes-clean
 
 # what goes to the server: of all boxes, or with DISTRIBUTE_BOX=y of
-# BOXMODEL only, its list and its feeds (the box, its group, all armboxes)
+# BOXMODEL only, its list and its feeds (the box, its group, its BOXTYPE)
 ifeq ($(DISTRIBUTE_BOX),y)
 DISTRIBUTE_LISTS = $(IMAGE_DIR)/$(IMAGE_MD5FILE)
 DISTRIBUTE_FEEDS = $(foreach d,$(ADDONS_DIR) $(PACKAGES_DIR),\
-	$(foreach a,$(BOXMODEL) $(NI_OPKG_GROUP) $(NI_OPKG_COMMON),$(d)/$(IPK_ABI)/$(a)))
+	$(foreach a,$(BOXMODEL) $(NI_OPKG_GROUP) $(NI_OPKG_GROUP_BOXTYPE),$(d)/$(IPK_ABI)/$(a)))
 else
 DISTRIBUTE_LISTS = $(IMAGE_DIR)/*.txt
 DISTRIBUTE_FEEDS = $(ADDONS_DIR) $(PACKAGES_DIR)

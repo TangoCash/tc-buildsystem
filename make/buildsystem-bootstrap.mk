@@ -133,6 +133,8 @@ endif
 # -----------------------------------------------------------------------------
 
 bootstrap: $(BOOTSTRAP)
+	@rm -f $(BUILD_BASE)/.bootstrap-*
+	@touch $(BUILD_BASE)/.bootstrap-$(BOXTYPE)-$(BOXMODEL)
 	@$(call draw_line);
 	@$(call SUCCESS,"Bootstrapped for $(TARGET_BOX) with $(NEUTRINO_FLAVOUR)")
 	@$(call draw_line);
@@ -152,7 +154,7 @@ target-dir:
 	$(INSTALL) -d $(TARGET_localstatedir)/keys
 	$(INSTALL) -d $(TARGET_localstatedir)/root
 	$(INSTALL) -d $(TARGET_localstatedir)/run
-ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse edision4k))
+ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x edision4k vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse))
 	$(INSTALL) -d $(TARGET_DIR)/boot
 endif
 	$(INSTALL) -d $(TARGET_DIR)/dev
@@ -188,7 +190,7 @@ $(UPDATE_DIR) \
 $(ADDONS_DIR):
 	$(INSTALL) -d $(@)
 
-# the feeds of the add-ons of the box, of its group and of all armboxes, for
+# the feeds of the add-ons of the box, of its group and of its BOXTYPE, for
 # the ABI level of the toolchain: in the recipe, not as a prerequisite, so
 # the ABI level is worked out when the toolchain is there ('make crosstool'
 # builds it in the same run, before its 'clean')
@@ -196,7 +198,7 @@ addons-dirs: | $(ADDONS_DIR)
 	$(if $(IPK_ABI),\
 		$(INSTALL) -d $(ADDONS_DIR)/$(IPK_ABI)/$(BOXMODEL) \
 			$(if $(NI_OPKG_GROUP),$(ADDONS_DIR)/$(IPK_ABI)/$(NI_OPKG_GROUP)) \
-			$(if $(NI_OPKG_COMMON),$(ADDONS_DIR)/$(IPK_ABI)/$(NI_OPKG_COMMON)),\
+			$(if $(NI_OPKG_GROUP_BOXTYPE),$(ADDONS_DIR)/$(IPK_ABI)/$(NI_OPKG_GROUP_BOXTYPE)),\
 		@echo "addons-dirs: no ABI level without the toolchain, skipped")
 
 PHONY += addons-dirs
@@ -229,7 +231,7 @@ ifeq ($(BOXSERIES),hd2)
 		ln -sf libuClibc-$(UCLIBC_NG_VERSION).so libpthread.so.0; \
 		ln -sf libuClibc-$(UCLIBC_NG_VERSION).so librt.so.0
 endif
-ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse edision4k))
+ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x edision4k vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse))
 	$(CD) $(TARGET_base_libdir); \
 		ln -sf ld-linux-armhf.so.3 ld-linux.so.3
 endif

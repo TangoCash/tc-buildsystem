@@ -39,7 +39,7 @@ RETROLIB_CORE_MAKE_OPTS = \
 
 # their add-ons: for all armboxes (no GL), as retroarch's
 RETROLIB_IPK_PACKAGES = libretro-core-info retroarch-joypad-autoconfig $(RETROLIB_CORES)
-$(foreach p,$(RETROLIB_IPK_PACKAGES),$(eval $(call UPPERCASE,$(p))_IPK_GROUP = COMMON))
+$(foreach p,$(RETROLIB_IPK_PACKAGES),$(eval $(call UPPERCASE,$(p))_IPK_GROUP = BOXTYPE))
 
 include $(sort $(wildcard package/retrolib/*/*.mk))
 

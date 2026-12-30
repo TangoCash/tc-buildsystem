@@ -41,7 +41,7 @@ evo-browser: | $(TARGET_DIR)
 # 'make evo-browser-ipk': for all armboxes, as evo-ipk (package/evo); the
 # scripts of its HbbTV view and GIO's TLS module come with the add-on of
 # wpe-browser, WPE WebKit with the libraries it links
-EVO_BROWSER_IPK_GROUP = COMMON
+EVO_BROWSER_IPK_GROUP = BOXTYPE
 EVO_BROWSER_IPK_DEPENDENCIES = wpe-browser
 # an image that has wpe-browser needs no add-on of it (package/pkg-ipk.mk
 # refuses to pack one)

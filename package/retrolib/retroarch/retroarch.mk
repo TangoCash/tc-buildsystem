@@ -138,12 +138,12 @@ define RETROARCH_INSTALL_FILES
 endef
 RETROARCH_TARGET_FINALIZE_HOOKS += RETROARCH_INSTALL_FILES
 
-# opkg: one add-on for all armboxes (NI_OPKG_COMMON), as RetroArch picks
+# opkg: one add-on for all armboxes (NI_OPKG_GROUP_BOXTYPE), as RetroArch picks
 # the GL platform at run time; it brings the cores of $(RETROLIB_CORES)
 # and their data. Not the sonames it opens (libEGL.so.1, libGLESv2.so.2):
 # links to the box's driver, set up by the postinst where the image lacks
 # them (files/gl-links.sh)
-RETROARCH_IPK_GROUP = COMMON
+RETROARCH_IPK_GROUP = BOXTYPE
 RETROARCH_IPK_DEPENDENCIES = \
 	libretro-core-info \
 	retroarch-joypad-autoconfig \

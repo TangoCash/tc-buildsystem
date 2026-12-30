@@ -136,7 +136,7 @@ endif
 
 ifeq ($$($(PKG)_CMAKE_BACKEND),make)
   $(PKG)_GENERATOR = "Unix Makefiles"
-  $(PKG)_GENERATOR_PROGRAM = $$(firstword $$(MAKE))
+  $(PKG)_GENERATOR_PROGRAM = $$(HOSTMAKE)
 else ifeq ($$($(PKG)_CMAKE_BACKEND),ninja)
   $(PKG)_GENERATOR = "Ninja"
   $(PKG)_GENERATOR_PROGRAM = $$(HOST_NINJA_BINARY)
@@ -682,7 +682,7 @@ endef
 # -----------------------------------------------------------------------------
 
 # resolve dependencies; those that are order-only prerequisites of the
-# package's target (Makefile, BS_REBUILD_ON_MK_CHANGE) are made already,
+# package's target (Makefile) are made already,
 # without another make for them
 define DEPENDENCIES
 	$(if $(call pkg-recipe-dependencies,$($(PKG)_DEPENDENCIES)),

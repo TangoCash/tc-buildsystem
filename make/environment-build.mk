@@ -50,7 +50,7 @@ else ifeq ($(BOXSERIES),hd2)
   endif
   CXX11_ABI              = -D_GLIBCXX_USE_CXX11_ABI=0
 
-else ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse edision4k))
+else ifeq ($(BOXSERIES),$(filter $(BOXSERIES),hd5x hd6x edision4k vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse))
   DRIVERS_BIN_DIR        = $(BOXTYPE)/$(BOXMODEL)
   CORTEX_STRINGS_LDFLAG  =
   GNU_TARGET_NAME        = arm-cortex-linux-gnueabihf
@@ -178,6 +178,11 @@ GNU_HOST_NAME  := $(shell support/gnuconfig/config.guess)
 VPATH = $(DEPS_DIR) $(HOST_DEPS_DIR)
 
 PATH := $(HOST_BOXMODEL_DIR)/bin:$(HOST_DIR)/bin:$(HOST_DIR)/sbin:$(CROSS_DIR)/bin:$(PATH)
+
+# host packages without HOST_BOXMODEL_DIR: its config scripts (freetype-config,
+# libpng-config, ncursesw6-config, xml2-config, ...) are for the box and
+# have the names of those of the host packages in HOST_DIR/bin
+host-%: PATH := $(subst $(HOST_BOXMODEL_DIR)/bin:,,$(PATH))
 
 # -----------------------------------------------------------------------------
 

@@ -112,10 +112,10 @@ evo: | $(TARGET_DIR)
 # -----------------------------------------------------------------------------
 
 # 'make evo-ipk': evo as add-on for opkg (package/pkg-ipk.mk), for images
-# without it, packed once for all armboxes (NI_OPKG_COMMON): evod looks at the
+# without it, packed once for all armboxes (NI_OPKG_GROUP_BOXTYPE): evod looks at the
 # box at run time, and so do its browser (package/wpebackend-stb) and
 # evo-grab, which come as add-ons of their own, WPE WebKit with them.
-EVO_IPK_GROUP = COMMON
+EVO_IPK_GROUP = BOXTYPE
 EVO_IPK_DEPENDENCIES = evo-browser, evo-grab
 evo-ipk: evo-browser-ipk evo-grab-ipk
 # evo first: it counts the build, and the version of the add-ons is read when

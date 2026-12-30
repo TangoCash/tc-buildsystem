@@ -36,7 +36,7 @@ endef
 
 # 'make evo-grab-ipk': for all armboxes, as evo-ipk (package/evo); it tells
 # the HiSilicon boxes at run time
-EVO_GRAB_IPK_GROUP = COMMON
+EVO_GRAB_IPK_GROUP = BOXTYPE
 EVO_GRAB_IPK_VERSION = $(EVO_IPK_VERSION)
 EVO_GRAB_IPK_DESCRIPTION = evo's screenshots
 

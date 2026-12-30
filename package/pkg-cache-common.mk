@@ -8,7 +8,7 @@
 # .pkg-cache/<abi>/armbox/{build,index}: built for one box, it is unpacked
 # for the others. Only what differs from box to box has its archive in
 # .pkg-cache/<abi>/<box model>, as package/pkg-cache.mk describes it. The .ipk
-# are packed per box all the same (but those with <PKG>_IPK_GROUP = COMMON).
+# are packed per box all the same (but those with <PKG>_IPK_GROUP = BOXTYPE).
 #
 # A package is one of the box
 #   - when it is in PKG_CACHE_BOX_PACKAGES
@@ -40,7 +40,7 @@
 BS_PKG_CACHE_COMMON ?= y
 
 # the directory name of the shared cache; empty for boxes that share nothing
-PKG_CACHE_COMMON = $(if $(filter $(BS_PKG_CACHE_COMMON),y),$(NI_OPKG_COMMON))
+PKG_CACHE_COMMON = $(if $(filter $(BS_PKG_CACHE_COMMON),y),$(NI_OPKG_GROUP_BOXTYPE))
 
 # packages that differ from box to box without naming it in their makefiles:
 # the toolchain's own, what has files per box, what uses the DVB headers of
@@ -175,11 +175,11 @@ PKG_CACHE_ENV = PKG_CACHE_PATHS="$(TARGET_DIR) $(BUILD_DIR) $(CROSS_DIR) $(HOST_
 
 # The .ipk of a common package: another box may have built it anew since this
 # one packed it. A note says of which archive the .ipk in the feed is.
-pkg-cache-packed = $(CACHE_DIR)/$(IPK_ABI)/$(if $(filter $($(call UPPERCASE,$(1))_IPK_GROUP),COMMON),$(PKG_CACHE_COMMON),$(BOXMODEL))/packed/$(1)
+pkg-cache-packed = $(CACHE_DIR)/$(IPK_ABI)/$(if $(filter $($(call UPPERCASE,$(1))_IPK_GROUP),BOXTYPE),$(PKG_CACHE_COMMON),$(BOXMODEL))/packed/$(1)
 
 # y when this box has the .ipk of what the cache has
 pkg-cache-ipk-current = $(and \
-	$(wildcard $(foreach d,$(BOXMODEL) $(NI_OPKG_GROUP) $(NI_OPKG_COMMON),$(CACHE_DIR)/$(IPK_ABI)/$(d)/content-image/$(1))),\
+	$(wildcard $(foreach d,$(BOXMODEL) $(NI_OPKG_GROUP) $(NI_OPKG_GROUP_BOXTYPE),$(CACHE_DIR)/$(IPK_ABI)/$(d)/content-image/$(1))),\
 	$(if $(call pkg-cache-is-common,$(1)),$(shell cmp -s $(call pkg-cache-index,$(1)) $(call pkg-cache-packed,$(1)) && echo y),y))
 
 # after packing, with the index written

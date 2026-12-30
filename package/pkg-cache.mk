@@ -17,7 +17,8 @@
 #     NEUTRINO_INST_DIR, which neutrino-updates passes on), and BS_*,
 #     BOXMODEL and DEBUG from the environment
 #   - what of the buildsystem a package is built with: the flags, the
-#     toolchain (package/crosstool-ng, the ABI level of gcc and the C
+#     toolchain (crosstool-ng.mk, its files and patches, not crosstools.mk;
+#     the ABI level of gcc and the C
 #     library), the paths, the box, the default options of configure, cmake
 #     and the others (PKG_CACHE_BUILD_VARIABLES, with their values), and the
 #     scripts that install (PKG_CACHE_INFRA); not the makefiles of the
@@ -79,7 +80,9 @@ PKG_CACHE_WORK_DIR = $(BUILD_DIR)/.pkg-cache
 
 # what goes into every fingerprint
 PKG_CACHE_INFRA = \
-	package/crosstool-ng \
+	package/crosstool-ng/crosstool-ng.mk \
+	package/crosstool-ng/files \
+	package/crosstool-ng/patches \
 	support/gnuconfig \
 	support/scripts/pyinstaller.py \
 	support/scripts/target-remove.sh \
@@ -309,7 +312,7 @@ endef
 define PKG_CACHE_IPK
 	$(Q)if grep -vsE '$(subst $(space),|,$(strip $(IPK_FILES_EXCLUDE)))' $(FILES_LIST_DIR)/$(pkgname).target-list | grep -q .; then \
 		$(MAKE) $(pkgname)-ipk-pack IPK_MODE=package IPK_FEED=n IPK_RECURSE=n \
-			IPK_GROUP=$(if $(and $(filter $($(PKG)_IPK_GROUP),COMMON),$(NI_OPKG_COMMON)),common,$(if $(and $(filter $($(PKG)_IPK_GROUP),YES),$(NI_OPKG_GROUP)),y,n)) || \
+			IPK_GROUP=$(if $(and $(filter $($(PKG)_IPK_GROUP),BOXTYPE),$(NI_OPKG_GROUP_BOXTYPE)),boxtype,$(if $(and $(filter $($(PKG)_IPK_GROUP),YES),$(NI_OPKG_GROUP)),y,n)) || \
 		{ $(call WARNING,"$(pkgname) is not packed as .ipk; see above"); exit 1; }; \
 	else \
 		$(call MESSAGE,"$(pkgname) has nothing for the box$(comma) no .ipk"); \
