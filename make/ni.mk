@@ -157,11 +157,11 @@ ifneq ($(DEBUG),yes)
   IMAGES_BOXMODELS += nevis				# 2.6.34.13
 endif
 IMAGES_BOXMODELS += apollo kronos kronos_v2		# 3.10.93
-ifeq ($(BUILD_DAY),saturday)
+#ifeq ($(BUILD_DAY),saturday)
   IMAGES_BOXMODELS += vusolo4k vuultimo4k vuuno4k	# 3.14.28
   IMAGES_BOXMODELS += vuzero4k vuuno4kse		# 4.1.20
   IMAGES_BOXMODELS += vuduo4k vuduo4kse			# 4.1.45
-endif
+#endif
 IMAGES_BOXMODELS += hd60 hd61 multibox multiboxse	# 4.4.176
 IMAGES_BOXMODELS += hd51 bre2ze4k h7			# 4.10.12
 IMAGES_BOXMODELS += e4hdultra protek4k			# 4.10.12
@@ -206,8 +206,16 @@ personalized-image:
 # as 'make images', but each image and its feeds go to the server
 # (DIST_DIR, PKG_FEED_DIR) as soon as the box is done; a box that fails
 # keeps what it has there, and the next one is built
+# One at a time: one started while another runs (the cronjob of the next
+# day, or one by hand) stops at once. The lock is on NIGHTLIES_LOCK while
+# make runs and goes with it, also when it is stopped; the file itself
+# stays.
+NIGHTLIES_LOCK = $(BUILD_BASE)/.nightlies.lock
+
 nightlies:
-	$(MAKE) nightly-distribute IMAGE_TYPE=2
+	@$(INSTALL) -d $(dir $(NIGHTLIES_LOCK))
+	flock -n -E 75 $(NIGHTLIES_LOCK) $(MAKE) nightly-distribute IMAGE_TYPE=2; \
+		rc=$$?; test $$rc != 75 || echo "nightlies: another one is running"; exit $$rc
 
 nightly-distribute:
 	@test "$(IMAGE_TYPE)" = 2 || { echo "use 'make nightlies'"; false; }
