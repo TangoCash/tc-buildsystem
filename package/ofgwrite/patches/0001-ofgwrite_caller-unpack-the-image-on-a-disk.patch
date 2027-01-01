@@ -1,0 +1,197 @@
+ofgwrite_caller: unpack the image on a disk, not in the RAM
+
+The image was always unpacked in the update directory, by default /tmp and so
+in the RAM. On the hd51 the drivers reserve 729 MB of 1 GB, the image takes
+170 MB: a box short of memory can kill neutrino while unpacking, and what was
+unpacked stayed there.
+
+As enigma2 does (OpenATV, Screens/FlashManager.py): take a disk or a stick
+with enough room. Without one the update directory is used as before, but
+only if there is enough memory, else the script ends with 28 (ENOSPC), which
+neutrino explains. A damaged package is found before anything is unpacked,
+and the unpacked files are removed again.
+
+diff --git a/ofgwrite_caller b/ofgwrite_caller
+index 2293e07..375ab07 100755
+--- a/ofgwrite_caller
++++ b/ofgwrite_caller
+@@ -7,24 +7,147 @@ fi
+ 
+ echo "Starting ${0##*/} $@"
+ 
++# what ofgwrite_caller unpacks goes into <somewhere>/.ofgwrite_caller-XXXXXX
++WORKDIR_PREFIX=".ofgwrite_caller-"
++# free memory (kB) that has to remain when the image is unpacked into the RAM
++RAM_RESERVE=32768
++# free space (kB) that has to remain on a disk
++DISK_RESERVE=10240
++# returned if there is no room for the image (ENOSPC)
++ERR_NOSPACE=28
++
++free_kb() {
++	df -kP "$1" 2>/dev/null | awk 'NR > 1 { kb = $(NF-2) } END { print kb + 0 }'
++}
++
++# memory that can be taken: tmpfs is swapped out too
++free_ram_kb() {
++	awk '
++		/^MemAvailable:/ { avail = $2; has_avail = 1 }
++		/^(MemFree|Buffers|Cached):/ { guess += $2 }
++		/^Shmem:/ { guess -= $2 }
++		/^SwapFree:/ { swap = $2 }
++		END { print (has_avail ? avail : guess) + swap }
++	' /proc/meminfo
++}
++
++# the mounted local disks and sticks, the one with the most room first. Not the
++# eMMC (the partition to flash may be there), not the disk the box runs from and
++# no mount points with blanks. No network shares and no FUSE filesystems either:
++# what serves them may be gone once the running partition is flashed.
++list_disks() {
++	rootdev=$(stat -c %d /)
++	awk '$1 ~ /^\/dev\/sd/ && $2 != "/" && $2 !~ /\\/ && $3 !~ /^fuse/ && $4 ~ /^rw/ { print $2 }' /proc/mounts | \
++	while read -r mnt; do
++		[ "$(stat -c %d "$mnt" 2>/dev/null)" = "$rootdev" ] && continue
++		echo "$(free_kb "$mnt") $mnt"
++	done | sort -rn | cut -d ' ' -f 2-
++}
++
++# is the directory on one of these disks?
++on_disk() {
++	dev=$(stat -c %d "$1" 2>/dev/null) || return 1
++	list_disks | while read -r mnt; do
++		[ "$(stat -c %d "$mnt" 2>/dev/null)" = "$dev" ] && echo yes
++	done | grep -q yes
++}
++
++# remove what an earlier, failed call left behind
++remove_leftovers() {
++	pidof ofgwrite_bin >/dev/null && return
++	for dir in "$1"/${WORKDIR_PREFIX}??????; do
++		[ -d "$dir" ] && [ ! -L "$dir" ] || continue
++		echo "Removing leftover $dir"
++		rm -rf "$dir"
++	done
++}
++
++# room in directory $1 for $2 kB?
++has_room() {
++	[ -d "$1" ] && [ -w "$1" ] || return 1
++	if on_disk "$1"; then
++		[ $(free_kb "$1") -ge $(($2 + DISK_RESERVE)) ]
++		return
++	fi
++	[ $(free_kb "$1") -ge $2 ] || return 1
++	case "$(stat -f -c %T "$1" 2>/dev/null)" in
++		tmpfs|ramfs)
++			# unpacked there without enough memory, the kernel kills neutrino
++			[ $(free_ram_kb) -ge $(($2 + RAM_RESERVE)) ]
++		;;
++	esac
++}
++
++# The disks first, as enigma2 does: on boxes like the hd51 the drivers take most
++# of the RAM, and /tmp is in it. The directory asked for comes before the one of
++# the package, and that before the other disks.
++choose_dir() {
++	for dir in "$1" "${2%/*}"; do
++		on_disk "$dir" && has_room "$dir" $3 && { echo "$dir"; return; }
++	done
++	dir=$(list_disks | while read -r mnt; do
++		has_room "$mnt" $3 && { echo "$mnt"; break; }
++	done)
++	[ -n "$dir" ] && { echo "$dir"; return; }
++	has_room "$1" $3 && echo "$1"
++}
++
++remove_workdir() {
++	cd /
++	rm -rf "$workdir"
++}
++
++case "$2" in
++	*.tgz|*.zip)
++	;;
++	*)
++		echo "Unknown type of package: $2"
++		exit 1
++	;;
++esac
++[ -f "$2" ] || { echo "$2 not found"; exit 1; }
++
++echo "Checking $2"
++if [ "${2##*.}" = "tgz" ]; then
++	list=$(tar tzvf "$2") || { echo "$2 is damaged"; exit 1; }
++	need=$(echo "$list" | awk '{ sum += $3 } END { printf "%d", sum / 1024 + 1 }')
++else
++	# without the files left out below
++	list=$(unzip -l "$2") || { echo "$2 is damaged"; exit 1; }
++	need=$(echo "$list" | awk '$1 ~ /^[0-9]+$/ && $2 ~ /-/ && !/disk\.img|emmc\.img/ { sum += $1 } END { printf "%d", sum / 1024 + 1 }')
++fi
++
++for dir in "$1" "${2%/*}"; do
++	remove_leftovers "$dir"
++done
++list_disks | while read -r dir; do
++	remove_leftovers "$dir"
++done
++
++basedir=$(choose_dir "$1" "$2" $need)
++if [ -z "$basedir" ]; then
++	echo "No room for the image: $need kB needed," \
++		"$(free_kb "$1") kB free in $1, $(free_ram_kb) kB free memory. Attach a disk or a stick."
++	exit $ERR_NOSPACE
++fi
++
+ echo "Creating tempdir"
+-workdir=$(mktemp -d "$1"/update-XXXXXX) || exit 1
+-cd $workdir || exit 1
++workdir=$(mktemp -d "$basedir/${WORKDIR_PREFIX}XXXXXX") || exit 1
++cd "$workdir" || exit 1
+ 
+-echo "Unpacking $2 to $workdir"
+-if [ "${2##*.}" == "tgz" ]; then
+-	tar zxvf "$2" || { echo "Unpacking $2 failed"; exit 1; }
+-elif [ "${2##*.}" == "zip" ]; then
++echo "Unpacking $2 to $workdir ($need kB)"
++if [ "${2##*.}" = "tgz" ]; then
++	tar zxvf "$2" || { echo "Unpacking $2 failed"; remove_workdir; exit 1; }
++else
+ 	# without the image of the whole flash: disk.img (hd5x, hd6x), emmc.img (Edision)
+ 	unzip -oj "$2" -x "*disk.img*" "*emmc.img*"
+ 	ret=$?
+ 	# 11 is "no matching files", which only the exclusions could cause
+ 	if [ $ret -ne 0 ] && [ $ret -ne 11 ]; then
+ 		echo "Unpacking $2 failed ($ret)"
++		remove_workdir
+ 		exit 1
+ 	fi
+-else
+-	exit 1
+ fi
+ 
+ if [ "${2:0:5}" == "/tmp/" ]; then
+@@ -68,7 +191,7 @@ if [ -e /boot/STARTUP ]; then
+ fi
+ 
+ echo "Calling ofgwrite $@ $workdir"
+-ofgwrite $@ $workdir
++ofgwrite $@ "$workdir"
+ ret=$?
+ echo "ofgwrite returned $ret"
+ 
+@@ -80,8 +203,12 @@ cd /tmp
+ #echo "Removing /newroot"
+ #rm -rf /newroot
+ 
+-#echo "Removing tempdir"
+-#rm -rf $workdir
++# When the running partition is flashed, ofgwrite goes on in the background and
++# still reads the files: they are removed by the next call then.
++if ! pidof ofgwrite_bin >/dev/null; then
++	echo "Removing tempdir"
++	rm -rf "$workdir"
++fi
+ 
+ # the caller starts the flashed partition only on 0
+ exit $ret
