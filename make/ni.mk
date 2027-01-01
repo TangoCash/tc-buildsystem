@@ -136,9 +136,6 @@ ifneq ($(filter $(IMAGE_GUI),evo dual),)
   endif
 endif
 	$(foreach p,$(IMAGE_BUILD),$(MAKE) $(p)$(sep))
-ifeq ($(PERSONALIZE),yes)
-	$(MAKE) personalize
-endif
 	$(MAKE) rootfs
 	$(MAKE) flash-image
 	@$(MAKE) done
