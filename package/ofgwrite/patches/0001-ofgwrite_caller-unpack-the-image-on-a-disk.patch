@@ -12,10 +12,10 @@ neutrino explains. A damaged package is found before anything is unpacked,
 and the unpacked files are removed again.
 
 diff --git a/ofgwrite_caller b/ofgwrite_caller
-index 2293e07..375ab07 100755
+index 2293e07..4a5493b 100755
 --- a/ofgwrite_caller
 +++ b/ofgwrite_caller
-@@ -7,24 +7,147 @@ fi
+@@ -7,24 +7,143 @@ fi
  
  echo "Starting ${0##*/} $@"
  
@@ -23,7 +23,7 @@ index 2293e07..375ab07 100755
 +WORKDIR_PREFIX=".ofgwrite_caller-"
 +# free memory (kB) that has to remain when the image is unpacked into the RAM
 +RAM_RESERVE=32768
-+# free space (kB) that has to remain on a disk
++# free space (kB) that has to remain where the image is unpacked
 +DISK_RESERVE=10240
 +# returned if there is no room for the image (ENOSPC)
 +ERR_NOSPACE=28
@@ -56,12 +56,12 @@ index 2293e07..375ab07 100755
 +	done | sort -rn | cut -d ' ' -f 2-
 +}
 +
-+# is the directory on one of these disks?
-+on_disk() {
-+	dev=$(stat -c %d "$1" 2>/dev/null) || return 1
++# the one of these disks the directory is on
++disk_of() {
++	dev=$(stat -c %d "$1" 2>/dev/null) || return
 +	list_disks | while read -r mnt; do
-+		[ "$(stat -c %d "$mnt" 2>/dev/null)" = "$dev" ] && echo yes
-+	done | grep -q yes
++		[ "$(stat -c %d "$mnt" 2>/dev/null)" = "$dev" ] && { echo "$mnt"; break; }
++	done
 +}
 +
 +# remove what an earlier, failed call left behind
@@ -77,11 +77,7 @@ index 2293e07..375ab07 100755
 +# room in directory $1 for $2 kB?
 +has_room() {
 +	[ -d "$1" ] && [ -w "$1" ] || return 1
-+	if on_disk "$1"; then
-+		[ $(free_kb "$1") -ge $(($2 + DISK_RESERVE)) ]
-+		return
-+	fi
-+	[ $(free_kb "$1") -ge $2 ] || return 1
++	[ $(free_kb "$1") -ge $(($2 + DISK_RESERVE)) ] || return 1
 +	case "$(stat -f -c %T "$1" 2>/dev/null)" in
 +		tmpfs|ramfs)
 +			# unpacked there without enough memory, the kernel kills neutrino
@@ -91,16 +87,18 @@ index 2293e07..375ab07 100755
 +}
 +
 +# The disks first, as enigma2 does: on boxes like the hd51 the drivers take most
-+# of the RAM, and /tmp is in it. The directory asked for comes before the one of
-+# the package, and that before the other disks.
++# of the RAM, and /tmp is in it. The disk of the directory asked for comes before
++# the one of the package, and that before the others. On a disk it is always the
++# top directory: remove_leftovers looks there.
 +choose_dir() {
 +	for dir in "$1" "${2%/*}"; do
-+		on_disk "$dir" && has_room "$dir" $3 && { echo "$dir"; return; }
++		disk=$(disk_of "$dir")
++		[ -n "$disk" ] && has_room "$disk" $3 && { echo "$disk"; return; }
 +	done
-+	dir=$(list_disks | while read -r mnt; do
++	disk=$(list_disks | while read -r mnt; do
 +		has_room "$mnt" $3 && { echo "$mnt"; break; }
 +	done)
-+	[ -n "$dir" ] && { echo "$dir"; return; }
++	[ -n "$disk" ] && { echo "$disk"; return; }
 +	has_room "$1" $3 && echo "$1"
 +}
 +
@@ -129,9 +127,7 @@ index 2293e07..375ab07 100755
 +	need=$(echo "$list" | awk '$1 ~ /^[0-9]+$/ && $2 ~ /-/ && !/disk\.img|emmc\.img/ { sum += $1 } END { printf "%d", sum / 1024 + 1 }')
 +fi
 +
-+for dir in "$1" "${2%/*}"; do
-+	remove_leftovers "$dir"
-+done
++remove_leftovers "$1"
 +list_disks | while read -r dir; do
 +	remove_leftovers "$dir"
 +done
@@ -171,7 +167,7 @@ index 2293e07..375ab07 100755
  fi
  
  if [ "${2:0:5}" == "/tmp/" ]; then
-@@ -68,7 +191,7 @@ if [ -e /boot/STARTUP ]; then
+@@ -68,7 +187,7 @@ if [ -e /boot/STARTUP ]; then
  fi
  
  echo "Calling ofgwrite $@ $workdir"
@@ -180,7 +176,7 @@ index 2293e07..375ab07 100755
  ret=$?
  echo "ofgwrite returned $ret"
  
-@@ -80,8 +203,12 @@ cd /tmp
+@@ -80,8 +199,12 @@ cd /tmp
  #echo "Removing /newroot"
  #rm -rf /newroot
  
