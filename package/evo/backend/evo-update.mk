@@ -5,7 +5,7 @@
 ################################################################################
 
 # evo as an addon update (.bin, like wpe-browser-update): evod, its
-# modules, the interface, evo-browser, evo-grab, start_evo and the neutrino
+# modules, the interface, evo-browser, evo-grab, evo.sh and the neutrino
 # plugin, stripped, with the WPE WebKit stack the browser runs on. evo's
 # update module finds it in the lists of /var/etc/update.urls by the "-evo"
 # in its name and compares the date at the end of the version string with
@@ -22,7 +22,7 @@ EVO_UPDATE_FILES = \
 	$(bindir)/evo-grab \
 	$(libdir)/evo \
 	$(datadir)/evo \
-	$(sysconfdir)/init.d/start_evo \
+	$(bindir)/evo.sh \
 	$(datadir)/tuxbox/neutrino/plugins/evo.lua \
 	$(datadir)/tuxbox/neutrino/plugins/evo.cfg \
 	$(EVO_UPDATE_WPE_FILES)
@@ -104,9 +104,9 @@ evo-update-requires:
 	@$(call MESSAGE,"Requires from the image: $$(grep -c . $(EVO_UPDATE_REQUIRES)) entries")
 	$(RM) $(EVO_UPDATE_IN_IMAGE) $(EVO_UPDATE_NEEDED) $(EVO_UPDATE_LIBS)
 
-# start_neutrino is neutrino's: it is not replaced, the postinstall script
-# adds the /var/etc/.evo check when it is missing (files/evo.postinst, the
-# postinst of the add-on too)
+# Images from before start-app: their start_neutrino is neutrino's, it is not
+# replaced; the postinstall script adds the /var/etc/.evo check when it is
+# missing (files/evo.postinst, the postinst of the add-on too)
 evo-update:
 	$(MAKE) neutrino evo evo-browser evo-grab
 	$(MAKE) u-init

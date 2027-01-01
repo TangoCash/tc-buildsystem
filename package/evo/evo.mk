@@ -6,7 +6,7 @@
 
 # evo, a receiver interface of its own (source/evo), in these packages, as
 # package/qt5 groups its modules:
-#   backend/  evo: evod, its modules, the interface, start_evo, the neutrino
+#   backend/  evo: evod, its modules, the interface, evo.sh, the neutrino
 #             plugin; evo-update (the addon .bin with all of evo)
 #   browser/  evo-browser: the window the interface runs in (WPE WebKit)
 #   grab/     evo-grab: screenshots

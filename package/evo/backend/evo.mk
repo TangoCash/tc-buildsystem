@@ -11,9 +11,10 @@
 # source/evo (backend/, ui/), which the download clones or updates (git pull)
 # before each build, as libstb-hal and neutrino; local changes there are
 # built as they are.
-# /etc/init.d/start_evo (dist/) runs evo in place of neutrino when
-# /var/etc/.evo exists (checked by start_neutrino); the neutrino plugin
-# evo.lua (power menu, "Zu evo wechseln") sets it and restarts neutrino.
+# /usr/bin/evo.sh (dist/) runs evo in place of neutrino when
+# /var/etc/.start-app says "evo" (/etc/init.d/start-app, package/sysvinit);
+# the neutrino plugin evo.lua (power menu, "Zu evo wechseln") sets it and ends
+# neutrino.
 #
 # Layout as Buildroot's local packages: built out of tree (EVO_OBJ_DIR), the
 # source directory stays clean. The interface is bundled with the build
@@ -101,7 +102,7 @@ define EVO_INSTALL_CMDS
 		if [ "$$1" = "$$M" ]; then N=$$(($$2 + 1)); else N=1; fi; \
 		echo "$$M $$N" > $(EVO_BUILD_COUNTER); \
 		echo "$$M.$$N $$(date +%Y%m%d%H%M)" > $(TARGET_datadir)/evo/version
-	$(INSTALL_EXEC) -D $(EVO_SRC_DIR)/dist/start_evo $(TARGET_sysconfdir)/init.d/start_evo
+	$(INSTALL_EXEC) -D $(EVO_SRC_DIR)/dist/evo.sh $(TARGET_bindir)/evo.sh
 	$(INSTALL_DATA) -D $(EVO_SRC_DIR)/dist/evo.lua $(SHARE_PLUGINS)/evo.lua
 	$(INSTALL_DATA) -D $(EVO_SRC_DIR)/dist/evo.cfg $(SHARE_PLUGINS)/evo.cfg
 endef
@@ -130,6 +131,6 @@ EVO_IPK_VERSION = $(or $(EVO_INSTALLED_VERSION),$(shell awk 'NF > 1 { print $$1 
 EVO_IPK_SECTION = neutrino-plugin
 EVO_IPK_DESCRIPTION = evo, a receiver interface in place of neutrino
 
-# files/evo.postinst: the /var/etc/.evo check in start_neutrino (as
+# files/evo.postinst: what images from before start-app need to start evo (as
 # evo-update) and the GL driver's EGL/GLES names; evo.prerm refuses while evo
 # runs, evo.postrm lets the box start neutrino again

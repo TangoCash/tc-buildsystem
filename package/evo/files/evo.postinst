@@ -2,11 +2,20 @@
 
 # postinst of the add-on, and postinstall.sh of evo-update.
 #
-# start_neutrino starts evo when /var/etc/.evo exists. Images without evo
-# lack that check: it goes in at the top of the start loop, as
-# package/neutrino/files/start_neutrino has it. Written as a new file and
+# /etc/init.d/start-app runs evo when /var/etc/.start-app says so; a choice
+# made before the image had it is taken over.
+if [ -x $IPKG_INSTROOT/etc/init.d/start-app ] && [ -e $IPKG_INSTROOT/var/etc/.evo ]; then
+	echo evo > $IPKG_INSTROOT/var/etc/.start-app && rm -f $IPKG_INSTROOT/var/etc/.evo
+fi
+
+# Images from before start-app: start_neutrino starts evo as
+# /etc/init.d/start_evo when /var/etc/.evo exists. Where it lacks that check,
+# it goes in at the top of the start loop. Written as a new file and
 # renamed: the running start_neutrino keeps reading the old one.
 SN=$IPKG_INSTROOT/etc/init.d/start_neutrino
+if [ -f $SN ]; then
+	ln -sf /usr/bin/evo.sh $IPKG_INSTROOT/etc/init.d/start_evo
+fi
 if [ -f $SN ] && ! grep -q '/var/etc/\.evo' $SN; then
 	if grep -q '^while true; do$' $SN; then
 		awk '

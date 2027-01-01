@@ -1,5 +1,11 @@
 #!/bin/sh
-# evo goes: the box starts neutrino again (start_neutrino keeps its check,
-# which looks for /etc/init.d/start_evo too)
+# evo goes: the box starts neutrino again. start-app goes by its setting; the
+# start_neutrino of older images keeps its check, which looks for start_evo too
+if [ "$(cat $IPKG_INSTROOT/var/etc/.start-app 2> /dev/null)" = evo ]; then
+	rm -f $IPKG_INSTROOT/var/etc/.start-app
+fi
+if [ -L $IPKG_INSTROOT/etc/init.d/start_evo ]; then
+	rm -f $IPKG_INSTROOT/etc/init.d/start_evo
+fi
 rm -f $IPKG_INSTROOT/var/etc/.evo
 exit 0

@@ -40,14 +40,15 @@ EVO_IMAGE_WITHOUT ?= \
 ROOTFS_WITHOUT = $(strip $(if $(filter evo,$(IMAGE_GUI)),$(EVO_IMAGE_WITHOUT),\
 	$(if $(filter dual,$(IMAGE_GUI)),-,evo evo-browser evo-grab)))
 
-# init starts evo by itself where there is no start_neutrino to do it; the
+# start-app runs evo where nothing else is set, as there is no neutrino; the
 # channel logos stay where their package has them, evo looks there too. The
 # boot logo goes: showiframe and the picture come with neutrino's packages
 define ROOTFS_START_EVO
-	$(SED) 's|^# run neutrino gui|# run evo|; s|/etc/init.d/start_neutrino|/etc/init.d/start_evo|' $(ROOTFS_DIR)$(sysconfdir)/inittab
-	grep -q '^gui:.*start_evo' $(ROOTFS_DIR)$(sysconfdir)/inittab
+	$(SED) 's|^DEFAULT=neutrino$$|DEFAULT=evo|' $(ROOTFS_DIR)$(sysconfdir)/init.d/start-app
+	grep -q '^DEFAULT=evo$$' $(ROOTFS_DIR)$(sysconfdir)/init.d/start-app
+	grep -q '^[^#].*/start-app' $(ROOTFS_DIR)$(sysconfdir)/inittab
 	$(SED) '/^# show bootlogo/d; /^showiframe\.sh /d' $(ROOTFS_DIR)$(sysconfdir)/init.d/rcS
 	test ! -e $(ROOTFS_DIR)$(bindir)/neutrino
 	test -x $(ROOTFS_DIR)$(bindir)/evod
-	test -x $(ROOTFS_DIR)$(sysconfdir)/init.d/start_evo
+	test -x $(ROOTFS_DIR)$(bindir)/evo.sh
 endef
