@@ -263,12 +263,20 @@ distribute-images:
 
 # the feeds as they are in STAGING_DIR, to the same place below
 # PKG_FEED_DIR: only the newest .ipk of each package and the index
-# (ipk-feed); what is gone there goes on the server
+# (ipk-feed); what is gone there goes on the server. The indexes are written
+# anew before: a package packed by itself may not be in them yet, and a feed
+# without packages needs one too, as the boxes look in all of theirs
+# (addons-dirs). The new files are put in place together at the end, so the
+# index and the packages on the server fit.
 distribute-pkg-feed: host-rsync
 	for d in $(DISTRIBUTE_FEEDS); do \
 		test -d $$d || continue; \
+		for feed in $$(find $$d -type d -links 2); do \
+			$(SUPPORT_DIR)/scripts/ipk-feed.sh $$feed $${feed##*/} 2>/dev/null || \
+				{ echo "ipk-feed.sh failed for $$feed"; exit 1; }; \
+		done; \
 		to=$(PKG_FEED_DIR)/$${d#$(STAGING_DIR)/}; \
-		mkdir -p $$to && $(HOST_RSYNC_BINARY) -a --delete $$d/ $$to/ || exit 1; \
+		$(HOST_RSYNC_BINARY) -a --mkpath --delay-updates --delete $$d/ $$to/ || exit 1; \
 		echo "$${d#$(STAGING_DIR)/} -> $(PKG_FEED_DIR)"; \
 	done
 

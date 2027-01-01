@@ -123,7 +123,8 @@ IMAGE_MD5FILE = $(IMAGE_SNAPSHOT)-$(IMAGE_SUFFIX)$(IMAGE_GUI_TAG).txt
 # where 'make nightlies' (make/ni.mk) puts the images and the opkg feeds on
 # the server: the images below NI_SUBDIR, a copy of them in BACKUP_DIR, the
 # feeds pkg-addons and pkg-image (as in STAGING_DIR) below PKG_FEED_DIR,
-# which is BS_PACKAGE_OPKG_FEED_URL
+# which is BS_PACKAGE_OPKG_FEED_URL; PKG_FEED_DIR may be on another host, as
+# rsync takes it: <user>@<host>:<directory>
 DIST_DIR     ?= $${HOME}/$(NI_SUBDIR)
 BACKUP_DIR   ?= $(DIST_DIR)/backup/$(shell date +%Y%m%d)
 PKG_FEED_DIR ?= $${HOME}/pkg-feed
