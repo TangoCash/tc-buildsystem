@@ -32,10 +32,12 @@ TVHEADEND_CONF_OPTS = \
 	--disable-libx264 \
 	--disable-libx265 \
 	--disable-omx \
+	--disable-pcloud_cache \
 	--disable-pcre \
 	--disable-pcre2 \
 	--disable-pie \
 	--disable-vaapi \
+	--disable-vue_build \
 	--enable-bundle \
 	--enable-capmt \
 	--enable-cardclient \
@@ -87,11 +89,28 @@ TVHEADEND_POST_CONFIGURE_HOOKS += TVHEADEND_FIX_PNGQUANT_PATH
 
 TVHEADEND_MAKE_ENV = LANGUAGES="de en_US en_GB"
 
-# Remove source files. We use the bundled web interface version.
+# "make install" copies the web interface, the default configuration and the
+# transponder data to $(datarootdir)/tvheadend, although --enable-bundle
+# already builds all of it into the binary. Remove the unused copies.
 define TVHEADEND_TARGET_CLEANUP
-	$(TARGET_RM) $(TARGET_datarootdir)/tvheadend/src
+	$(TARGET_RM) $(TARGET_datarootdir)/tvheadend
 endef
 TVHEADEND_TARGET_FINALIZE_HOOKS += TVHEADEND_TARGET_CLEANUP
+
+# Hands the receiver over from Neutrino to tvheadend and back, see
+# /etc/init.d/start-app
+define TVHEADEND_INSTALL_SWITCH
+	$(INSTALL_EXEC) -D $(PKG_FILES_DIR)/tvheadend.sh $(TARGET_bindir)/tvheadend.sh
+	$(INSTALL_EXEC) -D $(PKG_FILES_DIR)/tvheadend-switch $(TARGET_bindir)/tvheadend-switch
+endef
+TVHEADEND_POST_INSTALL_HOOKS += TVHEADEND_INSTALL_SWITCH
+
+# Lets the user switch to tvheadend from Neutrino's plugin menu
+define TVHEADEND_INSTALL_NEUTRINO_PLUGIN
+	$(INSTALL_DATA) -D $(PKG_PACKAGE_DIR)/neutrino-plugin/tvheadend-switch.cfg $(SHARE_PLUGINS)/tvheadend-switch.cfg
+	$(INSTALL_DATA) -D $(PKG_PACKAGE_DIR)/neutrino-plugin/tvheadend-switch.lua $(SHARE_PLUGINS)/tvheadend-switch.lua
+endef
+TVHEADEND_POST_INSTALL_HOOKS += TVHEADEND_INSTALL_NEUTRINO_PLUGIN
 
 define TVHEADEND_INSTALL_INIT_SYSV
 	$(INSTALL_DATA) -D $(PKG_FILES_DIR)/tvheadend.default $(TARGET_sysconfdir)/default/tvheadend

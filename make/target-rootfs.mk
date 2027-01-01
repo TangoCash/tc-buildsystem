@@ -146,6 +146,10 @@ $(ROOTFS_DIR): | $(TARGET_DIR)
 # An image of neutrino or of evo alone (IMAGE_GUI, make/environment-image.mk)
 # goes without the packages of the other, which TARGET_DIR may have too
 # (ROOTFS_WITHOUT, package/evo/image/evo-image.mk).
+#
+# The packages with kernel modules are put on hold: 'opkg upgrade' leaves
+# them alone, as the kernel itself is in a partition of its own and comes
+# only with an image; its modules and the drivers go with it.
 
 # the feeds of the box, its group and its BOXTYPE, as on the box
 # (package/opkg/opkg.mk)
@@ -209,6 +213,15 @@ rootfs-ipk: target-finish host-opkg host-kmod host-fakeroot
 	for d in $(ROOTFS_IPK_DIRS); do \
 		[ ! -d $(TARGET_DIR)$$d ] || $(INSTALL) -d $(ROOTFS_DIR)$$d || exit 1; \
 	done
+	hold=$$(grep -lE '/lib/modules/.*\.ko' $(ROOTFS_DIR)$(ROOTFS_IPK_STATE_DIR)/info/*.list \
+		| sed 's,.*/,,; s/\.list$$//'); \
+	if [ -n "$$hold" ]; then \
+		$(ROOTFS_IPK_OPKG) flag hold $$hold || exit 1; \
+		for p in $$hold; do \
+			awk -v RS= -v p="$$p" '$$0 ~ "^Package: " p "\n" && /\nStatus: [a-z]+ hold installed/ { found = 1 } \
+				END { exit !found }' $(ROOTFS_OPKG_STATUS_IPK) || { echo "opkg did not put $$p on hold"; exit 1; }; \
+		done; \
+	fi
 	rm -rf $(ROOTFS_DIR)$(ROOTFS_IPK_STATE_DIR)/lists $(ROOTFS_DIR)$(localstatedir)/cache/opkg \
 		$(ROOTFS_DIR)$(localstatedir)/lock/opkg.lock
 	@test -s $(ROOTFS_OPKG_STATUS_IPK) || \
@@ -300,9 +313,11 @@ rootfs-opkg-status: $(ROOTFS_DIR)
 
 # -----------------------------------------------------------------------------
 
-# the feed of the .ipk add-ons for the ABI level of this image, in an image
-# with opkg; written here and not with opkg, which is not built again when
-# the toolchain changes
+# the feeds of the .ipk for the ABI level of this image: the packages of the
+# image (ni-image.conf), so a box gets what the nightlies have, also one
+# with an image built by oneself, and the add-ons (ni-addons.conf); written
+# here and not with opkg, which is not built again when the toolchain
+# changes
 rootfs-opkg-feed: $(ROOTFS_DIR)
 ifneq ($(BS_PACKAGE_OPKG_FEED_URL),)
 	if [ -d $(ROOTFS_DIR)$(sysconfdir)/opkg ]; then \
@@ -313,6 +328,11 @@ ifneq ($(BS_PACKAGE_OPKG_FEED_URL),)
 			$(if $(NI_OPKG_GROUP),echo "src/gz ni-addons-$(NI_OPKG_GROUP) $(BS_PACKAGE_OPKG_FEED_URL)/$(notdir $(ADDONS_DIR))/$(IPK_ABI)/$(NI_OPKG_GROUP)";) \
 			$(if $(NI_OPKG_GROUP_BOXTYPE),echo "src/gz ni-addons-$(NI_OPKG_GROUP_BOXTYPE) $(BS_PACKAGE_OPKG_FEED_URL)/$(notdir $(ADDONS_DIR))/$(IPK_ABI)/$(NI_OPKG_GROUP_BOXTYPE)";) \
 		} > $(ROOTFS_DIR)$(sysconfdir)/opkg/ni-addons.conf; \
+		{ \
+			echo "src/gz ni-image $(BS_PACKAGE_OPKG_FEED_URL)/$(notdir $(PACKAGES_DIR))/$(IPK_ABI)/$(BOXMODEL)"; \
+			$(if $(NI_OPKG_GROUP),echo "src/gz ni-image-$(NI_OPKG_GROUP) $(BS_PACKAGE_OPKG_FEED_URL)/$(notdir $(PACKAGES_DIR))/$(IPK_ABI)/$(NI_OPKG_GROUP)";) \
+			$(if $(NI_OPKG_GROUP_BOXTYPE),echo "src/gz ni-image-$(NI_OPKG_GROUP_BOXTYPE) $(BS_PACKAGE_OPKG_FEED_URL)/$(notdir $(PACKAGES_DIR))/$(IPK_ABI)/$(NI_OPKG_GROUP_BOXTYPE)";) \
+		} > $(ROOTFS_DIR)$(sysconfdir)/opkg/ni-image.conf; \
 	fi
 endif
 

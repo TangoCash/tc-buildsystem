@@ -25,8 +25,9 @@
 #
 # In both, a package whose library or interpreter another one needs is
 # packed too and becomes a dependency, as 'make <that package>-ipk'
-# (ipk-libs.sh), and a package provides the sonames and symbol versions of
-# its own libraries.
+# (ipk-libs.sh), in the version it was built with or a newer one
+# (ipk-depends.sh), and a package provides the sonames and symbol versions
+# of its own libraries.
 #
 # Optional:
 #   <PKG>_IPK_GROUP        YES: pack it, and the packages it needs, for the
@@ -143,6 +144,15 @@ IPK_DIR = $(if $(filter $(IPK_MODE),package),$(PACKAGES_DIR),$(ADDONS_DIR))/$(IP
 # pkg-image and pkg-addons in STAGING_DIR)
 IPK_CONTENT_DIR = $(CACHE_DIR)/$(IPK_ABI)/$(IPK_ARCH)/content-$(if $(filter $(IPK_MODE),package),image,addons)
 
+# where the versions of the packages it depends on are found: with those
+# of the box or group packed for, else of the others the box looks in
+IPK_CONTENT_DIRS = $(foreach arch,$(IPK_ARCH) $(filter-out $(IPK_ARCH),$(BOXMODEL) $(NI_OPKG_GROUP) $(NI_OPKG_GROUP_BOXTYPE)),\
+	$(CACHE_DIR)/$(IPK_ABI)/$(arch)/$(notdir $(IPK_CONTENT_DIR)))
+
+# what may be packed after the packages that depend on it: libc comes last
+# (rootfs-ipk in make/target-rootfs.mk), for busybox see IPK_INTERPRETERS
+IPK_DEPENDS_FIXED = $(foreach p,libc busybox,$(p)=$(call ipk-base-version,$(p)))
+
 # what the root filesystem leaves out (rootfs-cleanup in make/target-rootfs.mk);
 # the images of the kernel (KERNEL_BOOT_DIR); opkg's own state; the index
 # of the kernel modules, made with depmod on the box (ipk-scripts.sh)
@@ -168,8 +178,11 @@ ipk-package-dir = $(or $(wildcard $(PACKAGE_DIR)/$(1)),$(firstword $(wildcard $(
 # opkg upgrades to a newer build of the same version: 1.14.10-202612131316.
 # A git commit as version opkg cannot order, nor anybody read: the version
 # is <PKG>_IPK_VERSION or 0 then, 5.15.19-202612131316 or 0-202612131316,
-# and the commit, shortened, goes to the description: (git fbed962).
-ipk-commit = $(shell printf '%s\n' '$(1)' | grep -xE '[0-9a-f]{40}' | cut -c1-7)
+# and the commit, shortened, goes to the description: (git fbed962). So for
+# a shortened one (xupnpd: 25d6d44), if it has digits and letters: 20191101
+# is a date, 3410200 the version of sqlite.
+ipk-commit = $(shell printf '%s\n' '$(1)' | grep -xE '[0-9a-f]{7,40}' \
+	| grep -E '^.{40}$$|[0-9].*[a-f]|[a-f].*[0-9]' | cut -c1-7)
 #
 # A version as a git tag or branch (udpxy: tags/1.0-25.1; neutrino: the
 # branch) goes without tags/, and with a dot for /, _ and :, which opkg
@@ -301,7 +314,7 @@ define ipk-package # (pkg)
 		$(if $(filter $($(call UPPERCASE,$(1))_IPK_ESSENTIAL),YES),echo "Essential: yes";) \
 		echo "Maintainer: $(MAINTAINER)"; \
 		echo "Installed-Size: $$(du -sk $(IPK_BUILD_DIR)/$(1)/data | cut -f1)"; \
-		depends=$$({ cat $(IPK_BUILD_DIR)/$(1)/depends; \
+		depends=$$({ $(SUPPORT_DIR)/scripts/ipk-depends.sh "$(IPK_DEPENDS_FIXED)" $(IPK_CONTENT_DIRS) < $(IPK_BUILD_DIR)/$(1)/depends; \
 			for d in $(subst $(comma),$(space),$($(call UPPERCASE,$(1))_IPK_DEPENDENCIES)); do echo $$d; done; } \
 			| paste -sd, - | sed 's/,/, /g'); \
 		if [ -n "$$depends" ]; then echo "Depends: $$depends"; fi; \
