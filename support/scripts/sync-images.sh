@@ -45,13 +45,17 @@ for list in "$dir"/*.txt; do
 	name=${image%.*}
 	name=${name#*-*-}
 	declare -A newest=()
-	for f in "$dir"/ni*-*-"$name".* "$dir"/ni*-*-"$name"_*; do
-		kind=${f##*-"$name"}
+	# the e4hdultra has one for its 8 GB flash too: arm-e4hdultra_8gb-...
+	box=$(echo "$name" | cut -d- -f1,2)
+	name8=${box}_8gb${name#"$box"}
+	for f in "$dir"/ni*-*-"$name".* "$dir"/ni*-*-"$name"_* "$dir"/ni*-*-"$name8"_*; do
+		kind=${f##*/}
+		kind=${kind#*-*-}
 		if [ -z "${newest[$kind]:-}" ] || [ "$f" -nt "${newest[$kind]}" ]; then
 			newest[$kind]=$f
 		fi
 	done
-	newest[.${image##*.}]=$dir/$image
+	newest[${image#*-*-}]=$dir/$image
 	for f in "${newest[@]}"; do
 		# not one of a build before
 		if [ "$f" = "$dir/$image" ] || [ ! "$f" -ot "$dir/$image" ]; then
@@ -61,7 +65,8 @@ for list in "$dir"/*.txt; do
 	unset newest
 
 	echo "$line" > "$stage/${list##*/}"
-	rules+=("--filter=R /ni*-*-$name.*" "--filter=R /ni*-*-${name}_*")
+	rules+=("--filter=R /ni*-*-$name.*" "--filter=R /ni*-*-${name}_*"
+		"--filter=R /ni*-*-${name8}_*")
 	echo "${list##*/}: $image"
 done
 
