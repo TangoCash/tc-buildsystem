@@ -53,14 +53,16 @@ endif
 update.urls: $(TARGET_localstatedir)/etc/update.urls
 # update.php offers ni images and updates only, and cannot tell a flavour
 # from what the box sends; an online update would bring back an image with
-# ni-neutrino. So an image of another flavour gets an empty update.urls,
-# and is updated by a local update alone.
+# ni-neutrino. So an image of another flavour gets the lists of UPDATE_URLS
+# (make/environment-image.mk); without them update.urls is empty, and the
+# image is updated by a local update alone.
 $(TARGET_localstatedir)/etc/update.urls: | $(TARGET_DIR)
 ifeq ($(BS_PACKAGE_NEUTRINO_FLAVOUR),ni)
 	echo "$(NI_SERVER)/update.php"				 > $(@)
 	echo "$(CHANNELLISTS_SITE)/$(CHANNELLISTS_MD5FILE)"	>> $(@)
 else
 	: > $(@)
+	$(foreach url,$(UPDATE_URLS),echo "$(url)" >> $(@)$(sep))
 endif
 
 # -----------------------------------------------------------------------------

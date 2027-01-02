@@ -3,3 +3,18 @@
 #
 # -----------------------------------------------------------------------------
 
+
+# Publish packages and images on a web server of your own. In here and not
+# in config.local: a change there has all packages built anew. The addresses
+# are examples; they go into the images that are built.
+
+# the opkg feeds: where the images look for packages, and where
+# 'make distribute-pkg-feed' puts them, a directory or as rsync takes it
+#BS_PACKAGE_OPKG_FEED_URL = https://feed.example.org/neutrino
+#PKG_FEED_DIR = user@example.org:/srv/www/neutrino
+
+# the images and their lists, for the online update (/var/etc/update.urls,
+# flavours other than ni), and where 'make sync-images' puts them
+#IMAGE_SITE = https://feed.example.org/neutrino/images
+#UPDATE_URLS = $(IMAGE_SITE)/$(IMAGE_MD5FILE)
+#IMAGE_SYNC_DIR = $(PKG_FEED_DIR)/images

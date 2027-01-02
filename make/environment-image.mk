@@ -118,7 +118,15 @@ else
 endif
 
 IMAGE_SITE = $(NI_SERVER)/$(NI_SUBDIR)
-IMAGE_MD5FILE = $(IMAGE_SNAPSHOT)-$(IMAGE_SUFFIX)$(IMAGE_GUI_TAG).txt
+IMAGE_MD5FILE = $(IMAGE_SNAPSHOT)-$(IMAGE_SUFFIX)$(IMAGE_GUI_TAG)$(IMAGE_LAYOUT_OTHER).txt
+
+# Images of a flavour other than ni, published by oneself: the lists for the
+# online update in their /var/etc/update.urls, and where 'make sync-images'
+# (make/ni.mk) puts images and lists, a directory or as rsync takes it,
+# <user>@<host>:<directory>. Set in Makefile.local, with IMAGE_SITE; an
+# example is in support/Makefile.example.
+UPDATE_URLS ?=
+IMAGE_SYNC_DIR ?=
 
 # where 'make nightlies' (make/ni.mk) puts the images and the opkg feeds on
 # the server: the images below NI_SUBDIR, a copy of them in BACKUP_DIR, the
@@ -134,6 +142,8 @@ PKG_FEED_DIR ?= $${HOME}/pkg-feed
 # always boot from a subdirectory, the others know only a single image
 ifeq ($(BOXMODEL),$(filter $(BOXMODEL),hd51 bre2ze4k h7))
   IMAGE_LAYOUT ?= subdirboot
+  # a list of its own, so an online update does not change the layout
+  IMAGE_LAYOUT_OTHER = $(if $(filter single,$(IMAGE_LAYOUT)),-single)
 else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),e4hdultra protek4k))
   IMAGE_LAYOUT ?= single
 else ifeq ($(BOXMODEL),$(filter $(BOXMODEL),hd60 hd61 multibox multiboxse))

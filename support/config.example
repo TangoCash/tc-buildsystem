@@ -97,6 +97,7 @@ MAINTAINER = $(shell whoami)
 # add-ons, pkg-image for the packages of the image; the image looks in
 # <box model> below <url>/pkg-addons/<abi> and <url>/pkg-image/<abi>, <abi> from the toolchain, e.g.
 # gcc16.2.0-glibc2.44; 'make ipk-feed' builds it; empty for no feed
+# A feed and images of your own on a web server: see support/Makefile.example
 #BS_PACKAGE_OPKG_FEED_URL = http://neutrino-images.de/neutrino-images/pkg-feed
 
 # The four below default to n on a box short of flash, to y everywhere else

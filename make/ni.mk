@@ -262,6 +262,13 @@ distribute-images:
 		done; \
 	done
 
+# the newest image of each box in IMAGE_DIR and its list to IMAGE_SYNC_DIR,
+# which is IMAGE_SITE (support/scripts/sync-images.sh)
+sync-images: host-rsync
+	@test -n "$(IMAGE_SYNC_DIR)" || \
+		{ echo "IMAGE_SYNC_DIR is not set (make/environment-image.mk)"; false; }
+	$(SUPPORT_DIR)/scripts/sync-images.sh $(IMAGE_DIR) $(IMAGE_SITE) $(IMAGE_SYNC_DIR) $(HOST_RSYNC_BINARY)
+
 # the feeds as they are in STAGING_DIR, to the same place below
 # PKG_FEED_DIR: only the newest .ipk of each package and the index
 # (ipk-feed); what is gone there goes on the server. The indexes are written
@@ -288,4 +295,4 @@ PHONY += print-image-packages
 PHONY += images ni-images box-images
 PHONY += personalized-image
 PHONY += nightlies nightly-distribute
-PHONY += distribute-images distribute-pkg-feed
+PHONY += distribute-images distribute-pkg-feed sync-images
